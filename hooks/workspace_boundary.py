@@ -68,8 +68,7 @@ REMOTE = re.compile(
 )
 LOCAL_FLAGS = re.compile(r"(?<!\S)(?:-v|--volume|--mount|--env-file|--cidfile|-i|-F)[=\s]+(\S+)")
 NOT_A_SHELL_WORD = re.compile(
-    r"<<-?\s*(['\"]?)(\w+)\1.*?\n\s*\2\b|\$\(\(.*?\)\)|" + SINGLE_QUOTED + r"|\"(?:\\.|[^\"\\$`]|\$(?!\())*\"",
-    re.DOTALL,
+    r"<<-?\s*(['\"]?)(\w+)\1.*?\n\s*\2\b|\$\(\(.*?\)\)|" + SINGLE_QUOTED, re.DOTALL
 )
 ROOT_WORD = re.compile(r"(?<![^\s;|&(=])/(?=$|[\s;|&)*?\[{])")
 
@@ -189,9 +188,75 @@ def local_part(command):
     )
 
 
+def substitution_end(text, position):
+    """Index of the `)` that closes the `$(` whose body starts at position, -1 if it never closes."""
+    depth = 1
+    while position < len(text):
+        char = text[position]
+        if char == "\\":
+            position += 2
+            continue
+        if char in "'\"":
+            end = text.find("'", position + 1) + 1 if char == "'" else double_quoted(text, position)[1]
+            if end <= position:
+                return -1
+            position = end
+            continue
+        depth += (char == "(") - (char == ")")
+        if depth == 0:
+            return position
+        position += 1
+
+    return -1
+
+
+def double_quoted(text, start):
+    """Command substitution bodies of the double-quoted string opening at start, and the index after its closing
+    quote. (None, start) if the string never closes."""
+    bodies, position = [], start + 1
+    while position < len(text):
+        char = text[position]
+        if char == '"':
+            return bodies, position + 1
+        if char == "\\":
+            position += 2
+            continue
+        if char == "`" or text.startswith("$(", position):
+            body = position + (1 if char == "`" else 2)
+            end = text.find("`", body) if char == "`" else substitution_end(text, body)
+            if end < 0:
+                break
+            if not text.startswith("$((", position):
+                bodies.append(text[body:end])
+            position = end
+        position += 1
+
+    return None, start
+
+
+def shell_words(command):
+    """The command with text the shell does not split into words masked: heredocs, arithmetic, quoted strings.
+    Command substitutions inside double quotes keep their bodies."""
+    kept, position = [], 0
+    while position < len(command):
+        masked = NOT_A_SHELL_WORD.match(command, position)
+        bodies, end = double_quoted(command, position) if command[position] == '"' else (None, position)
+        if masked:
+            kept.append("_")
+            position = masked.end()
+        elif bodies is not None:
+            kept.append("_" + "".join(f"({shell_words(body)})_" for body in bodies))
+            position = end
+        else:
+            kept.append(command[position])
+            position += 1
+
+    return "".join(kept)
+
+
 def bash_paths(command, cwd):
     command = expand_home(command)
-    paths = ["/"] if ROOT_WORD.search(NOT_A_SHELL_WORD.sub("_", command)) else []
+    paths = ["/"] if ROOT_WORD.search(shell_words(command)) else []
     for token in SHELL_SPLIT.split(command):
         token = GLOB_CHARS.split(token, maxsplit=1)[0]
         if token.strip("/") and ("/" in token or token == ".."):

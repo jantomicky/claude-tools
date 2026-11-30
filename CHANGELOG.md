@@ -3,6 +3,14 @@
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.17.1] - 2026-11-30
+
+### Fixed
+
+- `workspace_boundary.py`: a lone `/` in the literal text of a double-quoted string that also holds a command
+  substitution no longer counts as the root folder (`echo "$(date) a / b"`). Only the substitution bodies are
+  scanned, nested ones and backticks included.
+
 ## [0.17.0] - 2026-11-30
 
 ### Added
