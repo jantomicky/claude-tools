@@ -3,6 +3,13 @@
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.17.0] - 2026-11-30
+
+### Added
+
+- `plugin-audit` skill: read-only audit of a plugin repo's skills, agents, hooks, lint and README for wording and
+  rule quality.
+
 ## [0.16.0] - 2026-11-28
 
 ### Changed
