@@ -3,6 +3,14 @@
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.17.2] - 2026-11-30
+
+### Fixed
+
+- `workspace_boundary.py`: a quoted phrase that opens with a slash is read as one path, so a `sed` address or a
+  search pattern that starts like a system folder no longer asks (`sed -n '/private static function x/,/^}/p'`).
+  The later words of the phrase are still checked.
+
 ## [0.17.1] - 2026-11-30
 
 ### Fixed

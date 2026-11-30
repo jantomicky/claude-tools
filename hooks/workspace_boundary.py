@@ -14,8 +14,9 @@ File tools ask for every other outside path. Bash asks only for the home folder 
 a path that exists, or one the call could create. A binary called by absolute path stays quiet, and so does whatever
 runs in a container or on another host (`docker exec`, `docker run`, `kubectl exec`, `ssh`), apart from the flags
 that name local paths. The root folder counts only as an unquoted word of its own, so a `/` in a `sed` expression,
-a division or a comment stays quiet. Bash also asks for commands that leave the workspace without naming a path:
-root, other apps, global installs.
+a division or a comment stays quiet. A quoted phrase that opens with a slash is one path, as the shell reads it, so
+a `sed` address or a search pattern that starts like a system folder stays quiet; its later words are still checked.
+Bash also asks for commands that leave the workspace without naming a path: root, other apps, global installs.
 
 The hook never answers "allow": an inside path falls through to the normal permission flow.
 """
@@ -70,6 +71,8 @@ LOCAL_FLAGS = re.compile(r"(?<!\S)(?:-v|--volume|--mount|--env-file|--cidfile|-i
 NOT_A_SHELL_WORD = re.compile(
     r"<<-?\s*(['\"]?)(\w+)\1.*?\n\s*\2\b|\$\(\(.*?\)\)|" + SINGLE_QUOTED, re.DOTALL
 )
+QUOTED = re.compile(SINGLE_QUOTED + "|" + DOUBLE_QUOTED)
+LEADING_PATH = re.compile(r"/\S*\s")
 ROOT_WORD = re.compile(r"(?<![^\s;|&(=])/(?=$|[\s;|&)*?\[{])")
 
 
@@ -257,7 +260,17 @@ def shell_words(command):
 def bash_paths(command, cwd):
     command = expand_home(command)
     paths = ["/"] if ROOT_WORD.search(shell_words(command)) else []
-    for token in SHELL_SPLIT.split(command):
+    phrases = []
+
+    def later_words(quoted):
+        text = quoted.group(0)[1:-1]
+        lead = LEADING_PATH.match(text)
+        if not lead:
+            return quoted.group(0)
+        phrases.append(text)
+        return " " + text[lead.end():] + " "
+
+    for token in SHELL_SPLIT.split(QUOTED.sub(later_words, command)) + phrases:
         token = GLOB_CHARS.split(token, maxsplit=1)[0]
         if token.strip("/") and ("/" in token or token == ".."):
             paths.append(resolve(token, cwd))
