@@ -3,6 +3,14 @@
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.17.3] - 2026-12-01
+
+### Fixed
+
+- `workspace_boundary.py`: a bare `~` inside single quotes is no longer read as the home folder, so an awk, perl or
+  nginx match operator (`awk '$2 ~ /^v?7/'`, `grep 'location ~ /\.'`) no longer asks. `~/` there still expands, so
+  `sh -c 'ls ~/Documents'` still asks.
+
 ## [0.17.2] - 2026-11-30
 
 ### Fixed

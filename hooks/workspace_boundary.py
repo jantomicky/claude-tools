@@ -72,6 +72,8 @@ NOT_A_SHELL_WORD = re.compile(
     r"<<-?\s*(['\"]?)(\w+)\1.*?\n\s*\2\b|\$\(\(.*?\)\)|" + SINGLE_QUOTED, re.DOTALL
 )
 QUOTED = re.compile(SINGLE_QUOTED + "|" + DOUBLE_QUOTED)
+SINGLE_QUOTED_OR_NOT = re.compile(SINGLE_QUOTED + "|[^']+|'")
+TILDE_PATH = re.compile(r"(?<![\w/.~$-])~(?=/)")
 LEADING_PATH = re.compile(r"/\S*\s")
 ROOT_WORD = re.compile(r"(?<![^\s;|&(=])/(?=$|[\s;|&)*?\[{])")
 
@@ -98,7 +100,14 @@ MAX_REPORTED = 3
 
 
 def expand_home(text):
-    return TILDE.sub(lambda _: HOME, text.replace("${HOME}", HOME).replace("$HOME", HOME))
+    """Inside single quotes only `~/` expands: a bare `~` there is an operator (awk, perl), while `~/` may still
+    reach a shell that runs the quoted text (`sh -c '...'`)."""
+
+    def expand(part):
+        text = part.group(0)
+        return (TILDE_PATH if text.startswith("'") else TILDE).sub(lambda _: HOME, text)
+
+    return SINGLE_QUOTED_OR_NOT.sub(expand, text.replace("${HOME}", HOME).replace("$HOME", HOME))
 
 
 def resolve(path, cwd):
