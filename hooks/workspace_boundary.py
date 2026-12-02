@@ -16,7 +16,8 @@ runs in a container or on another host (`docker exec`, `docker run`, `kubectl ex
 that name local paths. The root folder counts only as an unquoted word of its own, so a `/` in a `sed` expression,
 a division or a comment stays quiet. A quoted phrase that opens with a slash is one path, as the shell reads it, so
 a `sed` address or a search pattern that starts like a system folder stays quiet; its later words are still checked.
-Bash also asks for commands that leave the workspace without naming a path: root, other apps, global installs.
+Relative paths resolve against the folder the last `cd` before them moved to, a variable assigned earlier in the
+command included. Bash also asks for commands that leave the workspace without naming a path: root, other apps, global installs.
 
 The hook never answers "allow": an inside path falls through to the normal permission flow.
 """
@@ -76,6 +77,8 @@ SINGLE_QUOTED_OR_NOT = re.compile(SINGLE_QUOTED + "|[^']+|'")
 TILDE_PATH = re.compile(r"(?<![\w/.~$-])~(?=/)")
 LEADING_PATH = re.compile(r"/\S*\s")
 ROOT_WORD = re.compile(r"(?<![^\s;|&(=])/(?=$|[\s;|&)*?\[{])")
+ASSIGNMENT_OR_CD = re.compile(r"(?:^|[;&|(\n])\s*(?:(?P<name>\w+)=(?P<value>)(?=\S)|cd(?=\s|$|[;&|)])[ \t]*)")
+VARIABLE = re.compile(r"\$\{(\w+)\}|\$(\w+)")
 
 
 def commands(*labelled):
@@ -266,6 +269,33 @@ def shell_words(command):
     return "".join(kept)
 
 
+def word_at(command, position):
+    """The shell word starting at position, quotes stripped."""
+    quoted = QUOTED.match(command, position)
+    if quoted:
+        return quoted.group(0)[1:-1]
+    return re.match(r"[^\s;&|()<>]*", command[position:]).group(0)
+
+
+def directory_changes(command, cwd):
+    """(position, cwd) for each `cd` in the command, in order. A target naming an unknown variable keeps the
+    previous cwd, so its relative paths are still checked against a known folder."""
+    masked = NOT_A_SHELL_WORD.sub(lambda match: "_" * len(match.group(0)), command)
+    masked = QUOTED.sub(lambda match: "_" * len(match.group(0)), masked)
+    variables, changes = {}, []
+    for match in ASSIGNMENT_OR_CD.finditer(masked):
+        if match.group("name"):
+            variables[match.group("name")] = word_at(command, match.start("value"))
+            continue
+        target = word_at(command, match.end()) if match.end() < len(command) else ""
+        target = VARIABLE.sub(lambda ref: variables.get(ref.group(1) or ref.group(2), ref.group(0)), target)
+        if "$" in target or target == "-":
+            continue
+        cwd = resolve(target or "~", cwd)
+        changes.append((match.start(), cwd))
+    return changes
+
+
 def bash_paths(command, cwd):
     command = expand_home(command)
     paths = ["/"] if ROOT_WORD.search(shell_words(command)) else []
@@ -279,10 +309,17 @@ def bash_paths(command, cwd):
         phrases.append(text)
         return " " + text[lead.end():] + " "
 
-    for token in SHELL_SPLIT.split(QUOTED.sub(later_words, command)) + phrases:
-        token = GLOB_CHARS.split(token, maxsplit=1)[0]
-        if token.strip("/") and ("/" in token or token == ".."):
-            paths.append(resolve(token, cwd))
+    segments, start = [], 0
+    for position, next_cwd in directory_changes(command, cwd):
+        segments.append((command[start:position], cwd))
+        start, cwd = position, next_cwd
+    segments.append((command[start:], cwd))
+    for segment, segment_cwd in segments:
+        phrases.clear()
+        for token in SHELL_SPLIT.split(QUOTED.sub(later_words, segment)) + phrases:
+            token = GLOB_CHARS.split(token, maxsplit=1)[0]
+            if token.strip("/") and ("/" in token or token == ".."):
+                paths.append(resolve(token, segment_cwd))
     return paths
 
 

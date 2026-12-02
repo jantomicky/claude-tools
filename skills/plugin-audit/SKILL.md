@@ -51,3 +51,5 @@ Sound:
 2. `tldr` findings format, every finding listed.
 3. Yardstick: the repo's `CLAUDE.md`. A rule it states and the plugin breaks is a finding, a deliberate
    exception it names is not.
+4. Report only what pays off: a wrong action, a missed rule, drift the lint misses, or words paid every session.
+   Drop cosmetic or rarely-read cuts: line length the lint exempts, script style, a count that is correct today.
