@@ -11,7 +11,10 @@ import re
 import sys
 
 HASH_LANGS = {".py", ".yml", ".yaml", ".sh", ".bash", ".zsh", ".rb", ".tf", ".toml", ".conf", ".ini"}
-SLASH_LANGS = {".php", ".js", ".jsx", ".ts", ".tsx", ".go", ".java", ".kt", ".c", ".cpp", ".h", ".rs", ".scss"}
+SLASH_LANGS = {
+    ".php", ".js", ".mjs", ".cjs", ".jsx", ".ts", ".mts", ".cts", ".tsx",
+    ".go", ".java", ".kt", ".c", ".cpp", ".h", ".rs", ".scss",
+}
 SKIP_PATH = re.compile(r"/(vendor|node_modules|\.git|var/cache|dist|build)/")
 DIRECTIVE = re.compile(
     r"(\bnoqa\b|\btype:\s*ignore|\b(fmt|pylint|mypy|ruff|isort|pyright|yamllint|ansible-lint):|pragma:|"

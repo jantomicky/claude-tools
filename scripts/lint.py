@@ -3,7 +3,7 @@
 
 Checks what drifts in practice: broken JSON or frontmatter, a description over budget, a skill missing from the
 README, a hook pointing at a missing script, a workspace-boundary regression, a change without a version bump and
-changelog entry.
+changelog entry, a bundled template script that does not parse.
 """
 import glob
 import json
@@ -83,6 +83,14 @@ def main():
             if target:
                 check(f"{event} hook points at an existing script", os.path.exists(target.group(1)), hook["command"])
         check(f"README documents the {event} hook", f"| `{event}` |" in readme)
+
+    for path in sorted(glob.glob("skills/*/template/**/*.*", recursive=True)):
+        checker = {".mjs": ["node", "--check"], ".js": ["node", "--check"], ".sh": ["bash", "-n"]}.get(
+            os.path.splitext(path)[1]
+        )
+        if checker:
+            result = subprocess.run([*checker, path], capture_output=True, text=True)
+            check(f"{path} parses", result.returncode == 0, result.stderr)
 
     suite = subprocess.run([sys.executable, "scripts/test_workspace_boundary.py"], capture_output=True, text=True)
     check("workspace boundary regression suite passes", suite.returncode == 0, suite.stdout + suite.stderr)

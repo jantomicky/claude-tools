@@ -3,6 +3,18 @@
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.18.0] - 2026-12-02
+
+### Added
+
+- `walkthrough-video` skill: records a captioned walkthrough video of a web app with Playwright and ffmpeg. Bundles
+  a template (`record.mjs`, `overlay.js`, `build.sh`, `contact-sheet.sh`) and an example that runs out of the box.
+- `scripts/lint.py`: checks that bundled template scripts parse (`node --check`, `bash -n`).
+
+### Fixed
+
+- `check-code-comments.py`: also checks `.mjs`, `.cjs`, `.mts` and `.cts` files.
+
 ## [0.17.5] - 2026-12-02
 
 ### Changed

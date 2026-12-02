@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Job queue demo</title>
+<style>
+  body { margin: 0; font: 18px/1.4 'Segoe UI', Arial, sans-serif; color: #1f1f2b; background: #f4f4f8; }
+  #login { width: 360px; margin: 220px auto; padding: 32px; background: #fff; border-radius: 12px; display: grid; gap: 14px; }
+  input, button { font: inherit; padding: 10px 14px; border: 1px solid #c9c9d6; border-radius: 8px; }
+  button { background: #2d2640; color: #fff; cursor: pointer; }
+  #app { display: none; padding: 40px 80px; }
+  header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 24px; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 12px; overflow: hidden; }
+  th, td { text-align: left; padding: 14px 20px; border-bottom: 1px solid #ececf2; }
+  .status { font-weight: 700; }
+  #drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 520px; padding: 32px; background: #fff;
+    box-shadow: -8px 0 30px rgba(0, 0, 0, .2); display: none; }
+  #drawer.open { display: block; }
+  .drawer-close { float: right; }
+</style>
+</head>
+<body>
+<form id="login">
+  <strong>Job queue demo</strong>
+  <input name="username" placeholder="Username" autocomplete="off">
+  <input name="password" type="password" placeholder="Password">
+  <button type="submit">Log in</button>
+</form>
+
+<main id="app">
+  <header>
+    <h1>Jobs</h1>
+    <button id="run" type="button">Run job</button>
+  </header>
+  <table>
+    <thead><tr><th>ID</th><th>Job</th><th>Status</th><th></th></tr></thead>
+    <tbody id="jobs"></tbody>
+  </table>
+</main>
+
+<aside id="drawer">
+  <button class="drawer-close" type="button" aria-label="Close">×</button>
+  <h2 id="drawer-title"></h2>
+  <p id="drawer-body"></p>
+</aside>
+
+<script>
+  const jobs = document.getElementById('jobs');
+  const drawer = document.getElementById('drawer');
+  const SEED = [[102, 'Export feed', 'Succeeded'], [101, 'Import prices', 'Succeeded']];
+  let nextId = 103;
+
+  const addRow = (id, name, status, prepend = true) => {
+    const row = document.createElement('tr');
+    row.dataset.id = id;
+    row.innerHTML = `<td>#${id}</td><td>${name}</td><td class="status">${status}</td><td><button type="button" class="detail">Detail</button></td>`;
+    jobs[prepend ? 'prepend' : 'append'](row);
+    return row;
+  };
+
+  window.demo = {
+    reset() {
+      jobs.innerHTML = '';
+      nextId = 103;
+      for (const [id, name, status] of SEED) addRow(id, name, status, false);
+    },
+    enqueue(name = 'Sync products') {
+      const status = addRow(nextId++, name, 'Queued').querySelector('.status');
+      setTimeout(() => { status.textContent = 'Running'; }, 1200);
+      setTimeout(() => { status.textContent = 'Succeeded'; }, 3200);
+    },
+  };
+
+  document.getElementById('login').addEventListener('submit', event => {
+    event.preventDefault();
+    event.target.style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+  });
+  document.getElementById('run').addEventListener('click', () => window.demo.enqueue());
+  jobs.addEventListener('click', event => {
+    if (!event.target.matches('.detail')) return;
+    const row = event.target.closest('tr');
+    document.getElementById('drawer-title').textContent = `Job ${row.cells[0].textContent}`;
+    document.getElementById('drawer-body').textContent = `${row.cells[1].textContent}: ${row.cells[2].textContent}, 1 attempt.`;
+    drawer.classList.add('open');
+  });
+  drawer.querySelector('.drawer-close').addEventListener('click', () => drawer.classList.remove('open'));
+
+  window.demo.reset();
+  addRow(999, 'Left over from a dry run', 'Succeeded');
+</script>
+</body>
+</html>

@@ -11,6 +11,7 @@ General-purpose Claude Code skills, hooks, and an output style, not tied to any 
 | `workspace-boundary` | Keeps file access inside the workspace: the project root and the folder above it. Documents, Downloads and system files need an explicit request; secrets (keys, keychain, tokens) are off limits. Hook-injected, not model-invoked. |
 | `handoff` | Writes or resumes a `HANDOFF.md`, a clean-context brief for `/clear`, another machine or person. Same-machine restarts use `/restart` or `--continue`. |
 | `plugin-audit` | Read-only audit of a Claude Code plugin repo: measures, then judges every rule in skills, agents, hooks, lint and README. Reports findings with `file:line`, fix and words saved. |
+| `walkthrough-video` | Records a captioned walkthrough video of a web app with Playwright and ffmpeg: scripted scenes, captions, highlights, MP4 with chapters. Bundles a runnable template. |
 | `portadesign-palette` | Default color palette for visual work (Artifacts, mockups, diagrams), extracted from portadesign.cz. |
 
 ## Hooks and output style
