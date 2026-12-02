@@ -3,6 +3,13 @@
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.17.5] - 2026-12-02
+
+### Changed
+
+- `plugin-audit`: reports only findings with real payoff, never cosmetic cuts such as lint-exempt line length,
+  script style or a count that is correct today.
+
 ## [0.17.4] - 2026-12-02
 
 ### Fixed
@@ -10,13 +17,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - `workspace_boundary.py`: relative paths resolve against the folder the last `cd` moved to, a variable assigned
   earlier in the command included, so `S=/tmp/x; cd $S; ... cd ..` no longer asks for the parent of the session cwd.
   A `cd` to an unknown variable keeps the previous folder.
-
-## [0.17.4] - 2026-12-02
-
-### Changed
-
-- `plugin-audit`: reports only findings with real payoff, never cosmetic cuts such as lint-exempt line length,
-  script style or a count that is correct today.
 
 ## [0.17.3] - 2026-12-01
 
