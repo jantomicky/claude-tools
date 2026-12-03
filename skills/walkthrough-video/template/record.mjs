@@ -96,6 +96,17 @@ const api = {
     await api.unhighlight();
     await sleep(settle);
   },
+  async drag(source, target) {
+    const from = await api.box(source);
+    const to = await api.box(target);
+    await api.moveTo(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await api.moveTo(from.x + from.width / 2 + 12, from.y + from.height / 2 + 12);
+    await api.moveTo(to.x + to.width / 2, to.y + to.height / 2);
+    await sleep(300);
+    await page.mouse.up();
+    await sleep(700);
+  },
   async title(heading, sub, hold = 3500) {
     await page.evaluate(([h, s]) => window.__walk.title(h, s), [heading, sub]);
     await sleep(hold);
@@ -136,13 +147,16 @@ const api = {
 await page.goto(BASE);
 await sleep(1500);
 
+const now = () => Date.now() / 1000;
 const chapters = [];
+const takes = [];
 const failed = [];
+let recording = false;
 await cdp.send('Page.startScreencast', { format: 'jpeg', quality: 90, maxWidth: 1920, maxHeight: 1080, everyNthFrame: 1 });
 
 for (const scene of scenes) {
   if (only && scene.id !== only && scene !== scenes[0]) continue;
-  const start = Date.now();
+  const start = now();
   console.log(`▶ ${scene.id}`);
   try {
     await scene.run(api, { USER, PASS, BASE });
@@ -155,28 +169,43 @@ for (const scene of scenes) {
       throw e;
     }
   }
-  chapters.push({ id: scene.id, title: scene.title, seconds: (Date.now() - start) / 1000 });
   await api.clearCaption();
   await api.unhighlight();
+  const end = now();
+  const recorded = scene.record !== false;
+  if (recorded) {
+    chapters.push({ id: scene.id, title: scene.title, seconds: end - start });
+    if (recording) takes.at(-1).to = end;
+    else takes.push({ from: start, to: end });
+  }
+  recording = recorded;
 }
 
 await sleep(800);
+if (recording) takes.at(-1).to = now();
 await cdp.send('Page.stopScreencast');
 await browser.close();
 
-if (!frames.length) {
+const concatPath = file => file.replace(/'/g, "'\\''");
+const lines = [];
+let last;
+for (const take of takes) {
+  const onScreen = frames.findLast(frame => frame.t <= take.from);
+  const cut = frames.filter(frame => frame.t > take.from && frame.t < take.to);
+  if (onScreen) cut.unshift({ file: onScreen.file, t: take.from });
+  cut.forEach((frame, i) => {
+    const seconds = (cut[i + 1]?.t ?? take.to) - frame.t;
+    lines.push(`file '${concatPath(frame.file)}'`, `duration ${Math.max(seconds, 0.001).toFixed(4)}`);
+  });
+  last = cut.at(-1) ?? last;
+}
+if (!last) {
   console.error('No frames captured.');
   process.exit(1);
 }
-
-const concatPath = file => file.replace(/'/g, "'\\''");
-const lines = [];
-for (let i = 0; i < frames.length; i++) {
-  const dur = i + 1 < frames.length ? frames[i + 1].t - frames[i].t : 1;
-  lines.push(`file '${concatPath(frames[i].file)}'`, `duration ${Math.max(dur, 0.001).toFixed(4)}`);
-}
-lines.push(`file '${concatPath(frames.at(-1).file)}'`);
+const used = lines.length / 2;
+lines.push(`file '${concatPath(last.file)}'`);
 fs.writeFileSync(path.join(OUT, 'frames.txt'), lines.join('\n'));
 fs.writeFileSync(path.join(OUT, 'chapters.json'), JSON.stringify(chapters, null, 2));
-console.log(`frames: ${frames.length}, chapters: ${chapters.length}, failed: ${failed.join(', ') || 'none'}`);
+console.log(`frames: ${used} of ${frames.length}, chapters: ${chapters.length}, failed: ${failed.join(', ') || 'none'}`);
 process.exit(failed.length ? 1 : 0);

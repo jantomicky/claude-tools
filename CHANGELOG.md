@@ -3,6 +3,19 @@
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.19.0] - 2026-12-03
+
+### Added
+
+- `walkthrough-video`: a scene with `record: false` runs but stays out of the video and its chapters.
+- `walkthrough-video`: `drag(source, target)` in the scene API.
+- `walkthrough-video`: `## Short demo` rules for a 20–30 s internal clip, with `scenes-example-short.mjs`.
+
+### Changed
+
+- `walkthrough-video`: the overlay accent is purple (`#722ed1`, `#d3adf7` on dark) instead of yellow, defined once
+  as `--walk-accent*` variables.
+
 ## [0.18.0] - 2026-12-02
 
 ### Added

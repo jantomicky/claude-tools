@@ -13,7 +13,9 @@ highlights and the cursor are drawn into the page, so nothing is edited afterwar
 1. **Video request.** User asks for a video, walkthrough, demo video or screencast. Follow `## Procedure`. Ask only
    for a missing app URL or topic.
 2. **Project already has `tools/walkthrough-video/`.** Reuse it and add a `scenes-<topic>.mjs`. Copy in only the
-   template files it lacks; replace its `record.mjs` if a failed scene does not make it exit 1.
+   template files it lacks. Replace its `record.mjs` if a failed scene does not make it exit 1 or it ignores
+   `record: false`, and its `overlay.js` if it lacks `--walk-accent`.
+3. **Short internal clip (20–30 s).** Follow `## Short demo` on top of the procedure.
 
 ## Template
 
@@ -22,11 +24,13 @@ then `npm install && npx playwright install chromium`. Needs `node` and `ffmpeg`
 
 1. `record.mjs`: Playwright Chromium at 1920×1080 with `ignoreHTTPSErrors`. Captures frames over CDP
    `Page.startScreencast`, each with its timestamp, and writes `out/frames.txt` and `out/chapters.json`.
-2. `overlay.js`: injected with `addInitScript`. Draws the chapter label, caption, yellow highlight, cursor, click
-   ripple and the opening title card.
-3. `scenes-<topic>.mjs`: one per video, an array of `{id, title, run(api)}`; one scene is one chapter. Every text is
-   `L('cs', 'en')`, switched by `WALK_LANG`. Start from `scenes-example.mjs`, which runs against
-   `example/index.html`.
+2. `overlay.js`: injected with `addInitScript`. Draws the chapter label, caption, highlight, cursor, click ripple
+   and the opening title card. Colours are three variables on `#walk-root`: `--walk-accent` (`#722ed1`, Pimcore
+   Studio's `colorPrimary`), `--walk-accent-rgb` for translucent fills, and `--walk-accent-on-dark` (`#d3adf7`) for
+   text on the dark caption and title card, where the accent lacks contrast. Never hard-code a colour next to them.
+3. `scenes-<topic>.mjs`: one per video, an array of `{id, title, run(api)}`; one scene is one chapter. A scene with
+   `record: false` runs but stays out of the video and `chapters.json`. Every text is `L('cs', 'en')`, switched by
+   `WALK_LANG`. Start from `scenes-example.mjs`, which runs against `example/index.html`.
 4. `build.sh`: ffmpeg concat with per-frame durations. Chapters from `chapters.json` go into the MP4 metadata and
    `out/<NAME>.chapters.txt`. `NAME` and `TITLE` set the output file and its title.
 5. `contact-sheet.sh`: tiles frames from several times of the video into `out/<NAME>.contact.jpg`.
@@ -38,9 +42,12 @@ A target is a Playwright locator or `[x, y, width, height]`.
 1. `caption(chapter, html, {hold})`: shows a caption for `max(2600 ms, 62 ms × characters)`, or for `hold`.
 2. `highlight(target)`, `point(target, html, chapter)`: scroll the target to the centre and frame it; `point` also
    moves the cursor and shows the caption.
-3. `click(target, {settle})`: highlight, cursor, ripple, click.
-4. `title(heading, sub, hold)`: full-screen title card.
-5. `openMenu()`, `closeAllTabs()`, `tree()`, `expand()`: Pimcore Studio helpers. Replace them for another app.
+3. `click(target, {settle, highlight})`: highlight, cursor, ripple, click. `highlight: false` skips the frame.
+4. `drag(source, target)`: presses the button on the source, moves 12 px so the app starts the drag, glides to
+   the target, waits 300 ms for the drop zone to react, releases. The button stays down for the whole move and the
+   cursor shows it pressed.
+5. `title(heading, sub, hold)`: full-screen title card. `openMenu()`, `closeAllTabs()`, `tree()`, `expand()`:
+   Pimcore Studio helpers; replace them for another app.
 
 ## Procedure
 
@@ -53,6 +60,15 @@ A target is a Playwright locator or `[x, y, width, height]`.
 4. `bash contact-sheet.sh out/<slug>.mp4 [second ...]`, then read the sheet: is every highlight visible, does a
    caption cover its target? Fix and record again.
 5. Report the absolute path of the MP4, its duration and the chapter list.
+
+## Short demo
+
+Start from `scenes-example-short.mjs`.
+
+1. Put login and navigation into a first scene with `record: false`.
+2. No title card.
+3. At most 3 one-line captions, each with `hold` up to 1000 ms. A caption stays until the next one replaces it.
+4. Click with `highlight: false`.
 
 ## Scenes
 
