@@ -3,6 +3,18 @@
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.19.1] - 2026-12-03
+
+### Added
+
+- `scripts/lint.py`: fails on a bulleted list or a list over 5 items in a `SKILL.md`, and on a session hook that
+  does not run.
+
+### Fixed
+
+- `tldr`: its own lists follow its rules. "Answer only what was asked" joins rule 1, exceptions are numbered.
+- README: the `SubagentStart` row says which agents skip `code-comments`.
+
 ## [0.19.0] - 2026-12-03
 
 ### Added

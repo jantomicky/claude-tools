@@ -2,8 +2,9 @@
 """Consistency gate for the plugin. Run from the repo root: python3 scripts/lint.py
 
 Checks what drifts in practice: broken JSON or frontmatter, a description over budget, a skill missing from the
-README, a hook pointing at a missing script, a workspace-boundary regression, a change without a version bump and
-changelog entry, a bundled template script that does not parse.
+README, a skill list that breaks `tldr`, a hook pointing at a missing script, a session hook that does not run, a
+workspace-boundary regression, a change without a version bump and changelog entry, a bundled template script that
+does not parse.
 """
 import glob
 import json
@@ -37,6 +38,25 @@ def frontmatter(text):
     return fields
 
 
+def list_faults(text):
+    """Bullets and numbered lists over 5 items, which `tldr` forbids. A paragraph between items starts a new list."""
+    faults, items, fenced = [], 0, False
+    for number, line in enumerate(text.splitlines(), start=1):
+        if line.startswith("```"):
+            fenced = not fenced
+        if fenced or not line.strip():
+            continue
+        if re.match(r"\s*[-*] ", line):
+            faults.append(f"line {number} is a bullet")
+        if line.startswith((" ", "\t")):
+            continue
+        items = items + 1 if re.match(r"\d+\. ", line) else 0
+        if items == 6:
+            faults.append(f"the list at line {number} has more than 5 items")
+
+    return faults
+
+
 def git(*args):
     return subprocess.run(["git", *args], capture_output=True, text=True)
 
@@ -64,8 +84,11 @@ def main():
     readme = open("README.md").read()
     for path in sorted(glob.glob("skills/*/SKILL.md")):
         skill = os.path.basename(os.path.dirname(path))
+        text = open(path).read()
+        faults = list_faults(text)
+        check(f"{path} lists are numbered and capped at 5", not faults, "; ".join(faults))
         try:
-            meta = frontmatter(open(path).read())
+            meta = frontmatter(text)
         except (ValueError, IndexError) as error:
             check(f"{path} has parsable frontmatter", False, str(error))
             continue
@@ -83,6 +106,16 @@ def main():
             if target:
                 check(f"{event} hook points at an existing script", os.path.exists(target.group(1)), hook["command"])
         check(f"README documents the {event} hook", f"| `{event}` |" in readme)
+
+    for event in ("SessionStart", "SubagentStart"):
+        run = subprocess.run(
+            [sys.executable, "hooks/session-context.py", event], input="{}", capture_output=True, text=True
+        )
+        try:
+            emitted = run.returncode == 0 and bool(json.loads(run.stdout)["hookSpecificOutput"]["additionalContext"])
+        except (ValueError, KeyError, TypeError):
+            emitted = False
+        check(f"session-context.py emits context on {event}", emitted, run.stderr)
 
     for path in sorted(glob.glob("skills/*/template/**/*.*", recursive=True)):
         checker = {".mjs": ["node", "--check"], ".js": ["node", "--check"], ".sh": ["bash", "-n"]}.get(

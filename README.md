@@ -19,7 +19,7 @@ General-purpose Claude Code skills, hooks, and an output style, not tied to any 
 | Piece | Effect |
 |---|---|
 | `SessionStart` | Loads `tldr`, `code-comments` and `workspace-boundary` with the resolved workspace roots. Flags an existing `HANDOFF.md` on startup and `/clear`, not on resume or compact. |
-| `SubagentStart` | Loads `tldr` and `workspace-boundary` into every subagent, `code-comments` only into those that can write code. |
+| `SubagentStart` | Loads `tldr` and `workspace-boundary` into every subagent, `code-comments` into all but the read-only agent types listed in `session-context.py`. |
 | `UserPromptSubmit` | Reminds the agent to follow `tldr` on every prompt, so it doesn't fade in long sessions. `handoff-trigger.py` points the agent at the `handoff` skill when the prompt says "handoff". |
 | `PreToolUse` | `workspace_boundary.py` denies a `Read`, `Edit`, `Write`, `Glob`, `Grep` or `Bash` call that touches a secret and makes the user confirm any other call that reaches outside the workspace. Never auto-allows. |
 | `PostToolUse` | `check-code-comments.py` warns (never blocks) on `Write`/`Edit` comments that fail the WHY test. |

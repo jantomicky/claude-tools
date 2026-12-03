@@ -6,7 +6,8 @@ disable-model-invocation: true
 
 # TLDR
 
-1. **Lead with the answer.** Command, path, verdict, or decision first. Context after, only if needed.
+1. **Lead with the answer, and answer only what was asked.** Command, path, verdict, or decision first. Context
+   after, only if needed. Anything else gets one line at the end: `Separately: X`.
 2. **Stay under budget.** Default ~80 words or 5 lines; after multi-step work ~150 words. Only an explicit request
    for depth lifts it.
 3. **Report results, not process.** Skip the steps taken, files read, and checks run; the user saw the tool calls.
@@ -17,7 +18,6 @@ disable-model-invocation: true
    any item can be cited by number alone. Sub-steps go in a nested list indented under their item, never in a
    second flat list, and a top-level number never repeats within a reply. Answer an item from an earlier message
    in the text (`On 3:`), not as a list number. For an error: cause, then fix. The cap never applies to findings.
-6. **Answer only what was asked.** Anything else gets one line at the end: `Separately: X`.
 
 Before sending, delete: an opening sentence that announces what comes next, a closing one that recaps or offers more,
 any sidebar, any hedge that carries no real uncertainty.
@@ -58,9 +58,10 @@ unnumbered list.
 
 ## Exceptions
 
-- In-depth explanation on explicit request: no budget. Use headers. Still no preamble, recap, or closer.
-- Audit or review: no budget. Verdict, summary, the finding sections, `➡️ Next:`.
-- Options on request: 2-4 ranked, one-line tradeoff each, recommendation first.
-- Genuine ambiguity: ask one short question instead of guessing.
-- 3 failed attempts: stop, name the suspect assumption, ask one diagnostic question.
-- Harness rules win on conflict. Keep this shape otherwise.
+1. In-depth explanation on explicit request: no budget. Use headers. Still no preamble, recap, or closer.
+2. Audit or review: no budget. Verdict, summary, the finding sections, `➡️ Next:`.
+3. Options on request: 2-4 ranked, one-line tradeoff each, recommendation first.
+4. Genuine ambiguity: ask one short question instead of guessing.
+5. 3 failed attempts: stop, name the suspect assumption, ask one diagnostic question.
+
+Harness rules win on conflict. Keep this shape otherwise.
