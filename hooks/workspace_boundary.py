@@ -16,6 +16,8 @@ runs in a container or on another host (`docker exec`, `docker run`, `kubectl ex
 that name local paths. The root folder counts only as an unquoted word of its own, so a `/` in a `sed` expression,
 a division or a comment stays quiet. A quoted phrase that opens with a slash is one path, as the shell reads it, so
 a `sed` address or a search pattern that starts like a system folder stays quiet; its later words are still checked.
+A `~/` before a grep `\|` or `\)` is a pattern, and a `.` or `]` that ends a sentence or a link is not part of the
+path.
 Relative paths resolve against the folder the last `cd` before them moved to, a variable assigned earlier in the
 command included. Bash also asks for commands that leave the workspace without naming a path: root, other apps, global installs.
 
@@ -59,7 +61,8 @@ SECRET_PATHS = re.compile(
 PATH_KEYS = ("file_path", "notebook_path", "path")
 GLOB_CHARS = re.compile(r"[*?\[{]")
 SHELL_SPLIT = re.compile(r"[\s;|&<>()'\"`=:,]+")
-TILDE = re.compile(r"(?<![\w/.~$-])~(?=[/\s'\"]|$)")
+HOME_SLASH = r"/(?!\\(?:[|)]|$))"  # not `~/\|` or `~/\)`: a grep alternation or group, never a path
+TILDE = re.compile(r"(?<![\w/.~$-])~(?=" + HOME_SLASH + r"|[\s'\"]|$)")
 COMMAND_START = r"(?:^|[;&|(`\n]|\$\()\s*(?:\w+=\S*\s+)*"
 SINGLE_QUOTED = r"'[^']*'"
 DOUBLE_QUOTED = r"\"(?:\\.|[^\"\\])*\""
@@ -74,8 +77,9 @@ NOT_A_SHELL_WORD = re.compile(
 )
 QUOTED = re.compile(SINGLE_QUOTED + "|" + DOUBLE_QUOTED)
 SINGLE_QUOTED_OR_NOT = re.compile(SINGLE_QUOTED + "|[^']+|'")
-TILDE_PATH = re.compile(r"(?<![\w/.~$-])~(?=/)")
+TILDE_PATH = re.compile(r"(?<![\w/.~$-])~(?=" + HOME_SLASH + ")")
 LEADING_PATH = re.compile(r"/\S*\s")
+PROSE_END = re.compile(r"(?<=\w)\.+$|\]+$")
 ROOT_WORD = re.compile(r"(?<![^\s;|&(=])/(?=$|[\s;|&)*?\[{])")
 FOR_LIST = re.compile(r"(?:^|[;&|(\n])\s*for\s+(\w+)\s+in\s+([^;&|\n]*)")
 TEXT_COMMANDS = {"echo", "printf"}
@@ -346,7 +350,7 @@ def bash_paths(command, cwd):
     for segment, segment_cwd in segments:
         phrases.clear()
         for token in SHELL_SPLIT.split(QUOTED.sub(later_words, segment)) + phrases:
-            token = GLOB_CHARS.split(token, maxsplit=1)[0]
+            token = PROSE_END.sub("", GLOB_CHARS.split(token, maxsplit=1)[0])
             if token.strip("/") and ("/" in token or token == ".."):
                 paths.append(resolve(token, segment_cwd))
     return paths

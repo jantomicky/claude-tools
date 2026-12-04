@@ -3,6 +3,14 @@
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.19.3] - 2026-12-04
+
+### Fixed
+
+- `workspace-boundary`: `~/` in a grep pattern (`~/\|`, `~/\)`) no longer asks for the home folder.
+- `workspace-boundary`: a `.` or `]` glued to a path in prose (`~/Code.`, `[x in ~/Code](a.md)`) no longer makes it
+  an outside path.
+
 ## [0.19.2] - 2026-12-04
 
 ### Fixed
