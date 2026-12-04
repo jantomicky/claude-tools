@@ -3,6 +3,13 @@
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.19.2] - 2026-12-04
+
+### Fixed
+
+- `workspace-boundary`: a bare `/` in a `for` list no longer asks when the loop variable only ends a URL or feeds
+  `echo`/`printf`.
+
 ## [0.19.1] - 2026-12-03
 
 ### Added

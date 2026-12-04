@@ -77,6 +77,9 @@ SINGLE_QUOTED_OR_NOT = re.compile(SINGLE_QUOTED + "|[^']+|'")
 TILDE_PATH = re.compile(r"(?<![\w/.~$-])~(?=/)")
 LEADING_PATH = re.compile(r"/\S*\s")
 ROOT_WORD = re.compile(r"(?<![^\s;|&(=])/(?=$|[\s;|&)*?\[{])")
+FOR_LIST = re.compile(r"(?:^|[;&|(\n])\s*for\s+(\w+)\s+in\s+([^;&|\n]*)")
+TEXT_COMMANDS = {"echo", "printf"}
+LOOP_KEYWORDS = {"do", "then", "else", "{"}
 ASSIGNMENT_OR_CD = re.compile(r"(?:^|[;&|(\n])\s*(?:(?P<name>\w+)=(?P<value>)(?=\S)|cd(?=\s|$|[;&|)])[ \t]*)")
 VARIABLE = re.compile(r"\$\{(\w+)\}|\$(\w+)")
 
@@ -296,9 +299,35 @@ def directory_changes(command, cwd):
     return changes
 
 
+def as_path(command, name):
+    """Whether `$name` stands as a whole word in a command other than echo/printf, not glued after other text
+    such as a URL."""
+    for ref in re.finditer(r"\$\{?%s\b\}?" % re.escape(name), command):
+        if ref.start() and command[ref.start() - 1] not in " \t\n\"'=(":
+            continue
+        start = max(command.rfind(char, 0, ref.start()) for char in ";&|\n(") + 1
+        words = [word for word in command[start:ref.start()].split()]
+        while words and words[0] in LOOP_KEYWORDS:
+            words.pop(0)
+        if not words or words[0] not in TEXT_COMMANDS:
+            return True
+
+    return False
+
+
+def root_word(command):
+    """A bare `/` the shell passes as a word. A `for` list counts only when its variable is used as a path."""
+    words = shell_words(command)
+    for loop in FOR_LIST.finditer(words):
+        if not as_path(command, loop.group(1)):
+            words = words[:loop.start(2)] + "_" * len(loop.group(2)) + words[loop.end(2):]
+
+    return bool(ROOT_WORD.search(words))
+
+
 def bash_paths(command, cwd):
     command = expand_home(command)
-    paths = ["/"] if ROOT_WORD.search(shell_words(command)) else []
+    paths = ["/"] if root_word(command) else []
     phrases = []
 
     def later_words(quoted):
