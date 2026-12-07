@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PreToolUse: deny secrets, and make the user confirm any other tool call that reaches outside the workspace.
+r"""PreToolUse: deny secrets, and make the user confirm any other tool call that reaches outside the workspace.
 
 Inside: the project root, the folder above it (unless that is the home folder, an ancestor of it, a protected or
 system folder), the session cwd, `permissions.additionalDirectories`, `CLAUDE_WORKSPACE_ROOTS`, temp folders and
@@ -17,7 +17,9 @@ that name local paths. The root folder counts only as an unquoted word of its ow
 a division or a comment stays quiet. A quoted phrase that opens with a slash is one path, as the shell reads it, so
 a `sed` address or a search pattern that starts like a system folder stays quiet; its later words are still checked.
 A `~/` before a grep `\|` or `\)` is a pattern, and a `.` or `]` that ends a sentence or a link is not part of the
-path.
+path. A quoted string that reads as prose (a message, a changelog line) names no paths. A heredoc written to a file
+that the same command hands to `ansible`, `ssh` or `scp` runs on the other host, so its body stays quiet, unless
+the command also runs that file here.
 Relative paths resolve against the folder the last `cd` before them moved to, a variable assigned earlier in the
 command included. Bash also asks for commands that leave the workspace without naming a path: root, other apps, global installs.
 
@@ -82,6 +84,16 @@ LEADING_PATH = re.compile(r"/\S*\s")
 PROSE_END = re.compile(r"(?<=\w)\.+$|\]+$")
 ROOT_WORD = re.compile(r"(?<![^\s;|&(=])/(?=$|[\s;|&)*?\[{])")
 FOR_LIST = re.compile(r"(?:^|[;&|(\n])\s*for\s+(\w+)\s+in\s+([^;&|\n]*)")
+PROSE_WORD = re.compile(r"[(`]?[A-Za-z][a-z]*[)`]?[,.;:]?")
+PROSE_MIN_WORDS = 8
+PROSE_SHARE = 0.75
+FILE_HEREDOC = re.compile(
+    r"(?:^|[;&|(\n])[ \t]*(?:cat|tee(?:\s+-a)?)\b[^\n<]*?(?:>>?\s*)?(?P<file>[^\s<>;&|]+)\s*"
+    r"<<-?\s*(['\"]?)(?P<tag>\w+)\2[^\n]*\n(?P<body>.*?\n)[ \t]*(?P=tag)\b",
+    re.DOTALL,
+)
+REMOTE_RUNNER = re.compile(r"(?:^|[\s;&|(])(?:ansible(?:-playbook)?|ssh|scp)\s")
+LOCAL_RUN = r"(?:^|[\s;&|(])(?:(?:ba|z|da)?sh|source|\.|python3?|php|perl|ruby|node|exec)\s+[^;&|\n]*?"
 TEXT_COMMANDS = {"echo", "printf"}
 LOOP_KEYWORDS = {"do", "then", "else", "{"}
 ASSIGNMENT_OR_CD = re.compile(r"(?:^|[;&|(\n])\s*(?:(?P<name>\w+)=(?P<value>)(?=\S)|cd(?=\s|$|[;&|)])[ \t]*)")
@@ -210,6 +222,32 @@ def local_part(command):
     )
 
 
+def is_prose(text):
+    """Whether a quoted string reads as a sentence rather than shell words: long, and mostly plain words."""
+    words = text.split()
+    plain = sum(1 for word in words if PROSE_WORD.fullmatch(word))
+    return len(words) >= PROSE_MIN_WORDS and plain >= PROSE_SHARE * len(words)
+
+
+def remote_heredocs(command):
+    """Mask the body of each heredoc written to a file that the rest of the command hands to a remote runner and
+    never runs locally."""
+
+    def mask(match):
+        rest = command[match.end():]
+        name = re.escape(os.path.basename(match.group("file").strip("'\"")))
+        runner = REMOTE_RUNNER.search(rest)
+        if not name or not runner or not re.search(name, rest[runner.start():]):
+            return match.group(0)
+        if re.search(LOCAL_RUN + r"[\w$/{}.\"'-]*" + name + r"\b", rest) or re.search(
+            r"(?:^|[;&|(\n])\s*[\"']?[\w$/{}.-]*" + name + r"\b", rest
+        ):
+            return match.group(0)
+        return match.group(0)[: match.start("body") - match.start()] + "_\n" + command[match.end("body"):match.end()]
+
+    return FILE_HEREDOC.sub(mask, command)
+
+
 def substitution_end(text, position):
     """Index of the `)` that closes the `$(` whose body starts at position, -1 if it never closes."""
     depth = 1
@@ -336,6 +374,8 @@ def bash_paths(command, cwd):
 
     def later_words(quoted):
         text = quoted.group(0)[1:-1]
+        if is_prose(text):
+            return " "
         lead = LEADING_PATH.match(text)
         if not lead:
             return quoted.group(0)
@@ -363,11 +403,11 @@ def classify(payload):
     roots = workspace_roots(cwd) + always_inside()
     if payload.get("tool_name") == "Bash":
         command = str(tool_input.get("command") or "")
-        paths = bash_paths(command, cwd)
+        paths = bash_paths(remote_heredocs(command), cwd)
         secrets = [label for label, pattern in SECRET_COMMANDS if pattern.search(command)]
         secrets += [match.group(0) for match in SECRET_PATHS.finditer(expand_home(command).replace("\\ ", " "))]
         outside = [label for label, pattern in OUTSIDE_COMMANDS if pattern.search(command)]
-        local = bash_paths(local_part(command), cwd)
+        local = bash_paths(local_part(remote_heredocs(command)), cwd)
         outside += [path for path in local if bash_outside(path) and not inside(path, roots)]
     else:
         paths = file_tool_paths(payload.get("tool_name"), tool_input, cwd)

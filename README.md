@@ -46,7 +46,9 @@ The hook has two tiers:
 2. **Everything else outside, confirmed by the user.** File tools ask for every outside path. `Bash` asks for the
    home folder and for system paths on this machine that exist or that the call could create. A binary called by
    absolute path stays quiet, and so does whatever runs in a container or on another host (`docker exec`,
-   `docker run`, `kubectl exec`, `ssh`). It also asks for `sudo`, app control (`osascript`) and global installs.
+   `docker run`, `kubectl exec`, `ssh`), a heredoc written to a file that the same command hands to `ansible`, `ssh`
+   or `scp` and never runs here, and a quoted string that reads as prose. It also asks for `sudo`, app control
+   (`osascript`) and global installs.
 
 `Bash` is parsed heuristically and MCP tools are covered by the skill only, so the hook is a guardrail, not a
 sandbox. `scripts/test_workspace_boundary.py` is the regression suite; `scripts/lint.py` runs it.

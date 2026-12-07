@@ -3,6 +3,16 @@
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.19.4] - 2026-12-07
+
+### Fixed
+
+- `workspace-boundary`: a heredoc written to a file that the same command hands to `ansible`, `ssh` or `scp`, and
+  never runs locally, no longer asks for the paths in its body.
+- `workspace-boundary`: a quoted string that reads as prose (a commit message, a changelog line in a script) no
+  longer asks for the paths it mentions.
+- `workspace-boundary`: no `SyntaxWarning` from the docstring on every call.
+
 ## [0.19.3] - 2026-12-04
 
 ### Fixed

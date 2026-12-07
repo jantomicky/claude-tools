@@ -139,6 +139,25 @@ BASH_CASES = [
     ("ask", "FOO=1 brew install jq"),
     ("deny", "echo $(gh auth token)"),
     ("ask", "pip install --user requests"),
+    ("pass", "cat > /tmp/x/a.sh <<'EOF'\nawk -F: '{print $1}' /etc/passwd\nEOF\nansible web --become -m script -a /tmp/x/a.sh"),
+    (
+        "pass",
+        "S=/tmp/x && cat > $S/a.sh <<'EOF'\ncat /etc/hosts\nEOF\n"
+        "run() { ansible web -m ansible.builtin.script -a \"$1\" | python3 -c 'print(1)'; }\nrun $S/a.sh",
+    ),
+    ("pass", "tee /tmp/x/a.sh <<'EOF' >/dev/null\ncat /etc/hosts\nEOF\nscp /tmp/x/a.sh host.example:"),
+    ("ask", "cat > /tmp/x/a.sh <<'EOF'\ncat /etc/hosts\nEOF\nansible web -m script -a /tmp/x/a.sh; bash /tmp/x/a.sh"),
+    ("ask", "cat > /tmp/x/a.sh <<'EOF'\ncat /etc/hosts\nEOF\n/tmp/x/a.sh && ssh host.example true"),
+    ("ask", "cat > /tmp/x/a.sh <<'EOF'\ncat /etc/hosts\nEOF\nsh /tmp/x/a.sh"),
+    ("ask", "ansible web -m ping; bash <<'EOF'\ncat /etc/hosts\nEOF"),
+    (
+        "pass",
+        "python3 - <<'EOF'\nrep('a.json', \"old\", \"the grid passes request brick keys there, so a path such as "
+        "../../x included a PHP file\")\nEOF",
+    ),
+    ("pass", "git commit -m 'docs: the hook no longer asks when a message names /etc/hosts in plain words'"),
+    ("ask", "python3 - <<'EOF'\nprint(open('../../.zshrc').read())\nEOF"),
+    ("ask", 'bash -c "cat /etc/hosts | grep -v localhost | head -n 5"'),
 ]
 if sys.platform == "darwin":
     BASH_CASES.append(("ask", "touch /Users/Shared/claude-tools-absent.txt"))
