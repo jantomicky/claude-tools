@@ -158,6 +158,9 @@ BASH_CASES = [
     ("pass", "git commit -m 'docs: the hook no longer asks when a message names /etc/hosts in plain words'"),
     ("ask", "python3 - <<'EOF'\nprint(open('../../.zshrc').read())\nEOF"),
     ("ask", 'bash -c "cat /etc/hosts | grep -v localhost | head -n 5"'),
+    ("pass", "php -r \"echo preg_match('~/\\\\*\\\\s*@var#~', \\$s);\""),
+    ("pass", "grep -nP '~/\\*\\s*x~i' src/A.php"),
+    ("ask", "sh -c '~/bin/x'"),
 ]
 if sys.platform == "darwin":
     BASH_CASES.append(("ask", "touch /Users/Shared/claude-tools-absent.txt"))

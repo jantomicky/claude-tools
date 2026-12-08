@@ -11,6 +11,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   never runs locally, no longer asks for the paths in its body.
 - `workspace-boundary`: a quoted string that reads as prose (a commit message, a changelog line in a script) no
   longer asks for the paths it mentions.
+- `workspace-boundary`: a `~` that opens and closes a quoted regex (`'~/\\*...~i'`) is a delimiter, not the home
+  folder.
 - `workspace-boundary`: no `SyntaxWarning` from the docstring on every call.
 
 ## [0.19.3] - 2026-12-04

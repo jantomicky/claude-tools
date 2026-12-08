@@ -80,6 +80,7 @@ NOT_A_SHELL_WORD = re.compile(
 QUOTED = re.compile(SINGLE_QUOTED + "|" + DOUBLE_QUOTED)
 SINGLE_QUOTED_OR_NOT = re.compile(SINGLE_QUOTED + "|[^']+|'")
 TILDE_PATH = re.compile(r"(?<![\w/.~$-])~(?=" + HOME_SLASH + ")")
+TILDE_DELIMITED = re.compile(r"'~[^']*[^\\']~[a-zA-Z]*'")  # a PHP/PCRE pattern `'~...~i'`, never a path
 LEADING_PATH = re.compile(r"/\S*\s")
 PROSE_END = re.compile(r"(?<=\w)\.+$|\]+$")
 ROOT_WORD = re.compile(r"(?<![^\s;|&(=])/(?=$|[\s;|&)*?\[{])")
@@ -127,6 +128,8 @@ def expand_home(text):
 
     def expand(part):
         text = part.group(0)
+        if TILDE_DELIMITED.fullmatch(text):
+            return text
         return (TILDE_PATH if text.startswith("'") else TILDE).sub(lambda _: HOME, text)
 
     return SINGLE_QUOTED_OR_NOT.sub(expand, text.replace("${HOME}", HOME).replace("$HOME", HOME))
@@ -392,7 +395,7 @@ def bash_paths(command, cwd):
         for token in SHELL_SPLIT.split(QUOTED.sub(later_words, segment)) + phrases:
             token = PROSE_END.sub("", GLOB_CHARS.split(token, maxsplit=1)[0])
             if token.strip("/") and ("/" in token or token == ".."):
-                paths.append(resolve(token, segment_cwd))
+                paths.append(os.path.realpath(os.path.join(segment_cwd, token)))
     return paths
 
 
