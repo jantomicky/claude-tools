@@ -3,16 +3,19 @@
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow
 [Semantic Versioning](https://semver.org/).
 
-## [0.19.4] - 2026-12-07
+## [0.20.0] - 2026-12-08
+
+### Changed
+
+- `workspace-boundary`: `Bash` is read as shell words by three rules instead of a regex sweep with per-case
+  exceptions. A path is an unquoted or whole quoted word; text inside a longer string, a heredoc body or a pattern
+  is data. Code the command runs here (`sh -c`, `eval`, `python -c`, `php -r`, a heredoc or a written file it runs)
+  is read too. Container and remote commands stay quiet. Fixes prompts for paths in prose, grep and PCRE patterns,
+  and heredocs sent to `ansible`, `ssh` or `scp`.
+- `workspace-boundary`: a quoted `~` is no longer the home folder, as in the shell.
 
 ### Fixed
 
-- `workspace-boundary`: a heredoc written to a file that the same command hands to `ansible`, `ssh` or `scp`, and
-  never runs locally, no longer asks for the paths in its body.
-- `workspace-boundary`: a quoted string that reads as prose (a commit message, a changelog line in a script) no
-  longer asks for the paths it mentions.
-- `workspace-boundary`: a `~` that opens and closes a quoted regex (`'~/\\*...~i'`) is a delimiter, not the home
-  folder.
 - `workspace-boundary`: no `SyntaxWarning` from the docstring on every call.
 
 ## [0.19.3] - 2026-12-04

@@ -65,7 +65,7 @@ BASH_CASES = [
     ("pass", 'grep -ni "config/superpowers\\|~/\\|HOME" skills/x/SKILL.md'),
     ("pass", "grep -n 'a\\(~/\\)' README.md"),
     ("ask", "cat ~/\\.config/x"),
-    ("ask", 'grep -rn x "~/"'),
+    ("pass", 'grep -rn x "~/"'),
     ("pass", "printf '%s\\n' '- [Writes only in ~/Code](w.md) — no sudo' >> MEMORY.md"),
     ("pass", "git commit -m 'docs: writes stay in ~/Code.'"),
     ("ask", "ls ~/Documents."),
@@ -161,6 +161,12 @@ BASH_CASES = [
     ("pass", "php -r \"echo preg_match('~/\\\\*\\\\s*@var#~', \\$s);\""),
     ("pass", "grep -nP '~/\\*\\s*x~i' src/A.php"),
     ("ask", "sh -c '~/bin/x'"),
+    ("ask", "eval 'cat /etc/hosts'"),
+    ("ask", "ssh host.example \"$(cat /etc/hosts)\""),
+    ("ask", "cat > /tmp/x/a.py <<'EOF'\nprint(open('/etc/hosts').read())\nEOF\npython3 /tmp/x/a.py"),
+    ("pass", "cat > /tmp/x/a.py <<'EOF'\nprint(open('/etc/hosts').read())\nEOF\nscp /tmp/x/a.py host.example:"),
+    ("pass", "python3 - <<'EOF'\nq = \"SELECT LENGTH(LOAD_FILE('/etc/passwd'))\"\nEOF"),
+    ("ask", "cat <<'EOF' > ~/Documents/a.txt\nx\nEOF"),
 ]
 if sys.platform == "darwin":
     BASH_CASES.append(("ask", "touch /Users/Shared/claude-tools-absent.txt"))
