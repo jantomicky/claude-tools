@@ -13,6 +13,13 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
   is read too. Container and remote commands stay quiet. Fixes prompts for paths in prose, grep and PCRE patterns,
   and heredocs sent to `ansible`, `ssh` or `scp`.
 - `workspace-boundary`: a quoted `~` is no longer the home folder, as in the shell.
+- `workspace-boundary`: a search or copy tool's pattern (grep's first operand, `-e`, `find -path`, `--exclude`) is
+  not a path.
+
+### Added
+
+- `workspace-boundary`: the prompt names, for each path, the command that reaches it and how
+  (``~/Documents ← `ls ~/Documents` (lists)``).
 
 ### Fixed
 

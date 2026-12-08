@@ -2,7 +2,7 @@
 """Regression suite for hooks/workspace_boundary.py. Run from the repo root.
 
 Each case pipes a PreToolUse payload to the hook under a fictional home folder and expects a block ("deny"), a
-prompt ("ask") or silence ("pass").
+prompt ("ask") or silence ("pass"). A prompt case also names text the prompt must show and text it must not.
 """
 import json
 import os
@@ -139,7 +139,11 @@ BASH_CASES = [
     ("ask", "FOO=1 brew install jq"),
     ("deny", "echo $(gh auth token)"),
     ("ask", "pip install --user requests"),
-    ("pass", "cat > /tmp/x/a.sh <<'EOF'\nawk -F: '{print $1}' /etc/passwd\nEOF\nansible web --become -m script -a /tmp/x/a.sh"),
+    (
+        "pass",
+        "cat > /tmp/x/a.sh <<'EOF'\nawk -F: '{print $1}' /etc/passwd\nEOF\n"
+        "ansible web --become -m script -a /tmp/x/a.sh",
+    ),
     (
         "pass",
         "S=/tmp/x && cat > $S/a.sh <<'EOF'\ncat /etc/hosts\nEOF\n"
@@ -171,6 +175,38 @@ BASH_CASES = [
 if sys.platform == "darwin":
     BASH_CASES.append(("ask", "touch /Users/Shared/claude-tools-absent.txt"))
 
+PATTERN_CASES = [
+    ("pass", 'grep -v "^/etc" README.md'),
+    ("pass", "grep /etc README.md"),
+    ("pass", "grep -rn -e /etc -e ~/Documents README.md"),
+    ("pass", "rg -g '!/etc/**' --glob=~/Documents x ."),
+    ("pass", "git grep -n ~/Documents"),
+    ("pass", "find . -path /System -prune"),
+    ("pass", "find . -not -path '/etc/*' ! -name ~/Documents -regex '/Library/.*'"),
+    ("pass", "rsync -a --exclude ~/Documents --exclude=/etc src/ /tmp/dst/"),
+    ("pass", "tar czf /tmp/a.tgz --exclude=~/Documents ."),
+    ("ask", "grep -rn x ~/Documents"),
+    ("ask", "grep -f ~/Documents/p README.md"),
+    ("ask", "grep -e x README.md ~/Documents/a"),
+    ("ask", 'grep "$(cat ~/Documents/p)" README.md'),
+    ("ask", "find ~/Documents -name x"),
+    ("ask", "rsync -a --exclude-from ~/Documents/p src/ /tmp/dst/"),
+]
+
+PROMPT_CASES = [
+    (
+        'find / -path /System -prune -o -type d -name "sabre" -path "*vendor*" -print 2>/dev/null'
+        ' | grep -v "^/System" | head -5',
+        ["/ ← `find /` (searches the whole disk)"],
+        ["/System"],
+    ),
+    ("cat /etc/hosts", ["/etc/hosts ← `cat /etc/hosts` (reads)"], []),
+    ("ls ~/Documents | head", ["~/Documents ← `ls ~/Documents` (lists)"], [HOME]),
+    ("git status && sudo rm -rf node_modules", ["root (sudo) ← `sudo rm -rf node_modules`"], ["git status"]),
+    ("docker compose exec php true > ~/Documents/out.txt", ["~/Documents/out.txt ← ", "(writes)"], []),
+    ("cat ~/Documents/a ~/Downloads/b ~/Desktop/c ~/Music/d", ["and 1 more"], ["~/Music/d"]),
+]
+
 ROOT_CASES = [
     ("ask", "Read", {"file_path": f"{HOME}/.zshrc"}, {"project": f"{HOME}/proj"}),
     ("ask", "Read", {"file_path": f"{HOME}/.ssh/config"}, {"project": HOME}),
@@ -193,23 +229,29 @@ def run(tool, tool_input, project=PROJECT, env=None):
     payload = json.dumps({"tool_name": tool, "tool_input": tool_input, "cwd": project})
     result = subprocess.run([sys.executable, HOOK], input=payload, capture_output=True, text=True, env=environment)
     if result.returncode != 0:
-        return f"crash: {result.stderr.strip()[-200:]}"
+        return f"crash: {result.stderr.strip()[-200:]}", ""
     if not result.stdout:
-        return "pass"
-    return json.loads(result.stdout)["hookSpecificOutput"]["permissionDecision"]
+        return "pass", ""
+    output = json.loads(result.stdout)["hookSpecificOutput"]
+    return output["permissionDecision"], output["permissionDecisionReason"]
 
 
 def main():
     cases = [(expected, tool, tool_input, {}) for expected, tool, tool_input in FILE_CASES]
-    cases += [(expected, "Bash", {"command": command}, {}) for expected, command in BASH_CASES]
+    cases += [(expected, "Bash", {"command": command}, {}) for expected, command in BASH_CASES + PATTERN_CASES]
     cases += ROOT_CASES
     failed = 0
     for expected, tool, tool_input, options in cases:
-        got = run(tool, tool_input, **options)
+        got, _ = run(tool, tool_input, **options)
         if got != expected:
             failed += 1
             print(f"FAIL expected {expected}, got {got}: {tool} {tool_input} {options}")
-    print(f"{len(cases)} cases, {failed} failed")
+    for command, shown, hidden in PROMPT_CASES:
+        got, reason = run("Bash", {"command": command})
+        if got != "ask" or not all(text in reason for text in shown) or any(text in reason for text in hidden):
+            failed += 1
+            print(f"FAIL prompt for {command!r}: {got}\n{reason}")
+    print(f"{len(cases) + len(PROMPT_CASES)} cases, {failed} failed")
 
     return 1 if failed else 0
 

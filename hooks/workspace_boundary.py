@@ -15,7 +15,8 @@ a path that exists, or one the call could create. Bash reads the command as the 
 
 1. A path is a shell word: an unquoted word, or a whole quoted one. Text inside a longer string, a heredoc body or a
    pattern is data. `~` expands only unquoted at the start of a word, `$HOME` also inside double quotes. The root
-   folder counts only when not quoted. `echo` and `printf` print their words; they do not open them.
+   folder counts only when not quoted. `echo` and `printf` print their words, and a search or copy tool's pattern
+   (grep's first operand, `-e`, `-path`, `--exclude`) is matched, not opened.
 2. Code the command runs here is read too: `sh -c`, `eval`, a heredoc fed to a shell or a file written by one and run
    later as shell words; `python -c`, `php -r`, `node -e` and their heredocs or files by the string literals that
    are a whole path. Command substitutions are commands.
@@ -25,6 +26,7 @@ a path that exists, or one the call could create. Bash reads the command as the 
 Relative paths resolve against the folder the last `cd` moved to, and a variable assigned earlier or by a `for` list
 stands for its value at the start of a word. A binary called by absolute path stays quiet. Bash also asks for
 commands that leave the workspace without naming a path: root, other apps, global installs.
+The prompt names, for each path, the command that reaches it and how: reads, lists, searches, writes, deletes.
 
 The hook never answers "allow": an inside path falls through to the normal permission flow.
 """
@@ -65,6 +67,7 @@ SECRET_PATHS = re.compile(
 )
 PATH_KEYS = ("file_path", "notebook_path", "path")
 GLOB_CHARS = re.compile(r"[*?\[{]")
+HOME_PREFIX = re.compile("^" + re.escape(HOME) + "(?=/|$)")
 TILDE_PATH = re.compile(r"(?<![\w/.~$-])~(?=/)")
 COMMAND_START = r"(?:^|[;&|(`\n]|\$\()\s*(?:\w+=\S*\s+)*"
 WORD_END = " \t\n;&|()<>"
@@ -85,6 +88,17 @@ REMOTE = {name: {"exec", "run"} for name in ("docker", "podman", "nerdctl", "doc
 REMOTE.update(kubectl={"exec"}, ssh=set())
 LOCAL_FLAGS = {"-v", "--volume", "--mount", "--env-file", "--cidfile", "-i", "-F"}
 MAX_DEPTH = 8
+SEARCHES = {"grep", "egrep", "fgrep", "rg", "ag", "ack"}
+PATTERN_COMMANDS = SEARCHES | {"find", "fd", "rsync", "tar"}
+PATTERN_FLAGS = {"-e", "--regexp", "-g", "--glob", "--iglob", "--exclude", "--include", "--exclude-dir", "-name",
+                 "-iname", "-path", "-ipath", "-wholename", "-iwholename", "-regex", "-iregex", "-lname", "-ilname"}
+VERBS = {
+    **dict.fromkeys(("cat", "head", "tail", "less", "more", "bat", "wc", "diff", "source", ".", "cp", "tar"), "reads"),
+    **dict.fromkeys(("ls", "tree", "du"), "lists"),
+    **dict.fromkeys(SEARCHES | {"find", "fd"}, "searches"),
+    **dict.fromkeys(("touch", "mkdir", "tee", "mv", "ln", "chmod", "chown"), "writes"),
+    **dict.fromkeys(("rm", "rmdir"), "deletes"),
+}
 
 
 def commands(*labelled):
@@ -361,6 +375,27 @@ def lex(s):
     return tokens
 
 
+def without_patterns(name, args):
+    """Drop the words a search or copy tool reads as a pattern: a pattern flag's value, and grep's first operand."""
+    if name == "git" and args and args[0].text == "grep":
+        name, args = "grep", args[1:]
+    if name not in PATTERN_COMMANDS:
+        return args
+    kept, skip, given = [], False, False
+    for word in args:
+        flag, equals, _ = word.text.partition("=")
+        if skip or (equals and flag in PATTERN_FLAGS):
+            skip = False
+        elif word.text in PATTERN_FLAGS:
+            skip = given = True
+        else:
+            kept.append(word)
+    if name in SEARCHES and not given and not any(word.text.split("=")[0] in ("-f", "--file") for word in args):
+        operand = next((word for word in kept if not word.text.startswith("-")), None)
+        kept = [word for word in kept if word is not operand]
+    return kept
+
+
 def code_flag(words, letters):
     """The word after the first flag that ends in one of letters (`-c`, `-ne`), or None."""
     for flag, code in zip(words, words[1:]):
@@ -374,6 +409,16 @@ class BashScan:
 
     def __init__(self, cwd):
         self.cwd, self.variables, self.files, self.paths = cwd, {}, {}, []
+        self.labels, self.context = {}, ("", None)
+
+    def found(self, path, shown):
+        """Record a path with the prompt line that says which command reaches it and how."""
+        self.paths.append(path)
+        name, verb = self.context
+        shown = HOME_PREFIX.sub("~", shown)
+        verb = "searches the whole disk" if path == "/" and verb == "searches" else verb
+        excerpt = f"{name} {shown}".strip()
+        self.labels.setdefault(path, f"{shown} ← `{excerpt}`" + (f" ({verb})" if verb else ""))
 
     def expand(self, word):
         if not word.lead:
@@ -386,9 +431,9 @@ class BashScan:
             piece = GLOB_CHARS.split(piece, maxsplit=1)[0]
             if piece == "/":
                 if not literal:
-                    self.paths.append("/")
+                    self.found("/", piece)
             elif "/" in piece or piece == "..":
-                self.paths.append(os.path.realpath(os.path.join(self.cwd, piece)))
+                self.found(os.path.realpath(os.path.join(self.cwd, piece)), piece)
 
     def check(self, *words):
         for word in words:
@@ -399,7 +444,7 @@ class BashScan:
         for literal in CODE_LITERAL.finditer(text):
             value = literal.group(1) if literal.group(1) is not None else literal.group(2)
             if WHOLE_PATH.fullmatch(value):
-                self.paths.append(resolve(value, self.cwd))
+                self.found(resolve(value, self.cwd), value)
 
     def run_file(self, word, as_shell, depth):
         for text in self.expand(word):
@@ -426,16 +471,15 @@ class BashScan:
             elif kind == "heredoc":
                 heredocs.append(value["body"])
             elif redirect:
-                (targets if redirect != "<<<" else []).append(value)
+                (targets if redirect != "<<<" else []).append((redirect, value))
                 redirect = None
             else:
                 words.append(value)
         cwd = self.cwd
-        for word in words + targets:
+        for word in words + [target for _, target in targets]:
             for sub in word.subs:
                 self.shell(sub, depth + 1)
         self.cwd = cwd
-        self.check(*targets)
         while words and (ASSIGNMENT.fullmatch(words[0].text) or words[0].text in KEYWORDS):
             assignment = ASSIGNMENT.fullmatch(words.pop(0).text)
             if assignment:
@@ -445,14 +489,20 @@ class BashScan:
             words.pop(0)
             while words and (words[0].text.startswith("-") or ASSIGNMENT.fullmatch(words[0].text)):
                 words.pop(0)
+        name = os.path.basename(words[0].text) if words else ""
+        for op, word in targets:
+            self.context = (f"{name} {op}".strip(), "reads" if op.lstrip("0123456789") in ("<", "<&") else "writes")
+            self.check(word)
+        self.context = (name, VERBS.get(name))
         if not words:
             return
-        name, args = os.path.basename(words[0].text), words[1:]
+        args = words[1:]
         if name == "for" and len(args) > 1 and args[1].text == "in":
             self.variables[args[0].text] = [text for word in args[2:] for text in self.expand(word)]
             return
         if name in ("cat", "tee") and heredocs:
-            files = targets + [word for word in args if name == "tee" and not word.text.startswith("-")]
+            files = [word for _, word in targets]
+            files += [word for word in args if name == "tee" and not word.text.startswith("-")]
             for word in files:
                 for text in self.expand(word):
                     self.files[resolve(text, self.cwd)] = heredocs[-1]
@@ -487,7 +537,7 @@ class BashScan:
                     self.shell(body, depth + 1) if as_shell else self.code(body)
             self.check(*(word for word in words if word is not code))
             return
-        self.check(*words)
+        self.check(words[0], *without_patterns(name, args))
         if name == "cd":
             texts = self.expand(args[0]) if args else [HOME]
             if len(texts) == 1 and "$" not in texts[0] and texts[0] != "-":
@@ -495,9 +545,17 @@ class BashScan:
 
 
 def bash_paths(command, cwd):
+    """Paths the command reaches, and for each the prompt line naming the command that reaches it."""
     scan = BashScan(cwd)
     scan.shell(command)
-    return scan.paths
+    return scan.paths, scan.labels
+
+
+def command_at(command, match):
+    """The simple command a pattern matched in, for the prompt."""
+    start = match.start() + len(re.match(r"[\s;&|(`$]*", command[match.start():]).group(0))
+    end = re.compile(r"[;&|\n]").search(command, start)
+    return command[start:end.start() if end else len(command)].strip()
 
 
 def classify(payload):
@@ -507,12 +565,17 @@ def classify(payload):
     roots = workspace_roots(cwd) + always_inside()
     if payload.get("tool_name") == "Bash":
         command = str(tool_input.get("command") or "")
-        paths = bash_paths(command, cwd)
+        paths, labels = bash_paths(command, cwd)
         text = TILDE_PATH.sub(HOME, command.replace("${HOME}", HOME).replace("$HOME", HOME)).replace("\\ ", " ")
         secrets = [label for label, pattern in SECRET_COMMANDS if pattern.search(command)]
         secrets += [match.group(0) for match in SECRET_PATHS.finditer(text)]
-        outside = [label for label, pattern in OUTSIDE_COMMANDS if pattern.search(command)]
-        outside += [path for path in paths if bash_outside(path) and not inside(path, roots)]
+        outside = [
+            f"{label} ← `{command_at(command, match)}`"
+            for label, pattern in OUTSIDE_COMMANDS
+            for match in [pattern.search(command)]
+            if match
+        ]
+        outside += [labels[path] for path in dict.fromkeys(paths) if bash_outside(path) and not inside(path, roots)]
     else:
         paths = file_tool_paths(payload.get("tool_name"), tool_input, cwd)
         secrets = []
