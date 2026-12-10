@@ -3,6 +3,13 @@
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.20.1] - 2026-12-10
+
+### Fixed
+
+- `workspace-boundary`: `cd` alone no longer asks; a later command that names no path reaches the folder it moved
+  to. `cd / && rm -rf /tmp/x` stays quiet, `cd ~/Documents && ls` still asks.
+
 ## [0.20.0] - 2026-12-08
 
 ### Changed

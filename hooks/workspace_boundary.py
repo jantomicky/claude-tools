@@ -23,9 +23,10 @@ a path that exists, or one the call could create. Bash reads the command as the 
 3. What runs in a container or on another host (`docker exec`, `docker run`, `kubectl exec`, `ssh`) stays quiet,
    apart from the flags that name local paths. Redirections are always local.
 
-Relative paths resolve against the folder the last `cd` moved to, and a variable assigned earlier or by a `for` list
-stands for its value at the start of a word. A binary called by absolute path stays quiet. Bash also asks for
-commands that leave the workspace without naming a path: root, other apps, global installs.
+`cd` reaches nothing by itself: relative paths resolve against the folder it moved to, and a command that names
+no path reaches that folder. A variable assigned earlier or by a `for` list stands for its value at the start of a
+word. A binary called by absolute path stays quiet. Bash also asks for commands that leave the workspace without
+naming a path: root, other apps, global installs.
 The prompt names, for each path, the command that reaches it and how: reads, lists, searches, writes, deletes.
 
 The hook never answers "allow": an inside path falls through to the normal permission flow.
@@ -537,11 +538,15 @@ class BashScan:
                     self.shell(body, depth + 1) if as_shell else self.code(body)
             self.check(*(word for word in words if word is not code))
             return
-        self.check(words[0], *without_patterns(name, args))
         if name == "cd":
             texts = self.expand(args[0]) if args else [HOME]
             if len(texts) == 1 and "$" not in texts[0] and texts[0] != "-":
                 self.cwd = resolve(texts[0], self.cwd)
+            return
+        before = len(self.paths)
+        self.check(words[0], *without_patterns(name, args))
+        if len(self.paths) == before:
+            self.found(self.cwd, self.cwd)
 
 
 def bash_paths(command, cwd):
