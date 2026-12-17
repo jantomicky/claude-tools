@@ -1,7 +1,8 @@
 {
     "name": "claude-tools",
+    "displayName": "Claude Tools",
     "description": "General-purpose Claude Code skills, hooks, and output style: terse responses, code-comment discipline, workspace boundary, session handoff, plugin audit, walkthrough videos, design palette.",
-    "version": "0.20.1",
+    "version": "0.20.2",
     "author": {
         "name": "Jan Tomick\u00fd",
         "email": "jan@tomicky.cz"

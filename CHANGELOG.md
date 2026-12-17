@@ -3,6 +3,12 @@
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.20.2] - 2026-12-17
+
+### Changed
+
+- `displayName` "Claude Tools" in `plugin.json` and the marketplace entry: the UI showed "Claude tools".
+
 ## [0.20.1] - 2026-12-10
 
 ### Fixed
