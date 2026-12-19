@@ -9,6 +9,10 @@
             "name": "claude-tools",
             "displayName": "Claude Tools",
             "source": "./",
+            "author": {
+                "name": "Jan Tomický",
+                "email": "jan@tomicky.cz"
+            },
             "description": "General-purpose Claude Code skills, hooks, and output style: terse responses, code-comment discipline, workspace boundary, session handoff, plugin audit, walkthrough videos, design palette."
         }
     ]

@@ -3,6 +3,12 @@
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.20.3] - 2026-12-19
+
+### Changed
+
+- `author` on the marketplace entry: the plugin UI showed "Unknown developer".
+
 ## [0.20.2] - 2026-12-17
 
 ### Changed
