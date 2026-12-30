@@ -13,14 +13,18 @@ disable-model-invocation: true
 3. **Report results, not process.** Skip the steps taken, files read, and checks run; the user saw the tool calls.
 4. **Cut filler and decoration.** No preamble, recap, apology, or closing offer ("Want me to...?"). No headers,
    tables, or bold in a reply under 15 lines.
-5. **Be concrete, cap lists at 5.** Numbers, paths, and names. Split longer lists into now/later. Every list is
-   numbered, never bulleted, findings included, in one sequence across the reply even under separate headings, so
-   any item can be cited by number alone. Sub-steps go in a nested list indented under their item, never in a
-   second flat list, and a top-level number never repeats within a reply. Answer an item from an earlier message
-   in the text (`On 3:`), not as a list number. For an error: cause, then fix. The cap never applies to findings.
+5. **Be concrete, cap lists at 5.** Numbers, paths, and names. Split longer lists into now/later. For an error:
+   cause, then fix. The cap never applies to findings.
 
 Before sending, delete: an opening sentence that announces what comes next, a closing one that recaps or offers more,
 any sidebar, any hedge that carries no real uncertainty.
+
+## Numbering
+
+One count per reply. Every list is numbered `01.`, `02.`, `03.`, never bulleted, never a bare `1.`. The count starts once and
+runs to the last item: the next list, section label or `➡️ Next:` takes the following number, so the user can answer
+any item by number alone. Sub-steps are nested under their item. Answer an item from an earlier message in the text
+(`On 3:`), not as a list number.
 
 ## Verdict and next
 
@@ -28,8 +32,8 @@ A reply to the user that reports work, a check or an investigation, however shor
 
 1. Opens with the verdict alone on its line: `✅ OK`, `❌ NOK` or `❔ Open` (unverified, or waiting on the user).
    What and why go on the next line, one clause. Anything that blocks makes it `❌ NOK`; never "works, but".
-2. Closes with `➡️ Next:` and the steps left for the user, numbered: each one runnable command or one decision with
-   the recommended option named. Nothing left: `➡️ Next: nothing.`
+2. Closes with `➡️ Next:` and the steps left for the user, numbered on from the last item above: each one runnable
+   command or one decision with the recommended option named. Nothing left: `➡️ Next: nothing.`
 
 Labels are written in the reply's language, never left in English (Czech: `✅ OK`, `❌ NOK`, `❔ Otevřené`,
 `➡️ Dál:`).
@@ -47,8 +51,8 @@ not a header or bold, with its items directly under it, no blank line; empty sec
 4. `❔ Questions:` needs an answer.
 5. `✅ Good:` a non-obvious good decision.
 
-An item is a zero-padded number and the finding, no icon and no label word (`01. cron runs a missing script`),
-numbered in one sequence across sections. Labels follow the reply's language (Czech: `Blokující`, `Neblokující`,
+An item is its number and the finding, no icon and no label word (`04. cron runs a missing script`). Relayed
+findings get new numbers in this reply's count. Labels follow the reply's language (Czech: `Blokující`, `Neblokující`,
 `Drobné`, `Otázky`, `Dobře`). Every finding is listed in full, in every section: no budget, line limit or list cap
 shortens or drops one.
 

@@ -3,8 +3,8 @@
 
 Checks what drifts in practice: broken JSON or frontmatter, a description over budget, a skill missing from the
 README, a skill list that breaks `tldr`, a hook pointing at a missing script, a session hook that does not run, a
-workspace-boundary regression, a change without a version bump and changelog entry, a bundled template script that
-does not parse.
+numbering check that misjudges a reply, a workspace-boundary regression, a change without a version bump and
+changelog entry, a bundled template script that does not parse.
 """
 import glob
 import json
@@ -116,6 +116,23 @@ def main():
         except (ValueError, KeyError, TypeError):
             emitted = False
         check(f"session-context.py emits context on {event}", emitted, run.stderr)
+
+    replies = (
+        ("Next restarts the count", "1. a\n2. b\n\n➡️ Next:\n1. c", True),
+        ("zero-padded and plain numbers mix", "1. a\n\n❌ Blocking:\n01. b", True),
+        ("one count", "1. a\n   1. nested\n2. b\n\n➡️ Next:\n3. c", False),
+        ("a list inside a fence", "1. a\n```\n1. b\n```\n2. c", False),
+        ("a quoted list", "1. a\n> 1. b", False),
+    )
+    for name, reply, blocked in replies:
+        for active in (False, True):
+            payload = json.dumps({"last_assistant_message": reply, "stop_hook_active": active})
+            run = subprocess.run(
+                [sys.executable, "hooks/check-numbering.py"], input=payload, capture_output=True, text=True
+            )
+            expected = blocked and not active
+            check(f"check-numbering.py on {name}, retry {active}", run.returncode == 0 and bool(run.stdout) == expected,
+                  run.stdout + run.stderr)
 
     for path in sorted(glob.glob("skills/*/template/**/*.*", recursive=True)):
         checker = {".mjs": ["node", "--check"], ".js": ["node", "--check"], ".sh": ["bash", "-n"]}.get(

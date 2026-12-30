@@ -3,6 +3,16 @@
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.21.0] - 2026-12-30
+
+### Added
+
+- `Stop` hook `check-numbering.py`: a reply that repeats a top-level list number goes back once for renumbering.
+
+### Changed
+
+- `tldr`: one zero-padded count (`01.`) per reply, for every list. `➡️ Next:` continues it.
+
 ## [0.20.3] - 2026-12-19
 
 ### Changed
