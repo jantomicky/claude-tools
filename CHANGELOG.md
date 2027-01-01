@@ -3,6 +3,13 @@
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.23.0] - 2027-01-01
+
+### Changed
+
+- `tldr`: the task on the verdict line follows a colon and starts with a capital (`✅ OK: <Task>`).
+- `tldr`: a blank line separates the verdict line from what was done.
+
 ## [0.22.0] - 2027-01-01
 
 ### Changed

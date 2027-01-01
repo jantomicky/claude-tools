@@ -30,10 +30,10 @@ any item by number alone. Sub-steps are nested under their item. Answer an item 
 
 A reply to the user that reports work, a check or an investigation, however short:
 
-1. Opens with the verdict and, on the same line, what the session is about: `✅ OK · <task>`, `❌ NOK · <task>` or
-   `❔ Open · <task>` (unverified, or waiting on the user). The task is the whole session's, unlabelled: a later
+1. Opens with the verdict and, on the same line, what the session is about: `✅ OK: <Task>`, `❌ NOK: <Task>` or
+   `❔ Open: <Task>` (unverified, or waiting on the user). The task starts with a capital, is the whole session's and has no label: a later
    nudge or follow-up ("commit it") does not replace it; a new task does.
-2. The next line says what was done or found and why the verdict, unlabelled, in one clause. Anything that blocks
+2. After one blank line, a line says what was done or found and why the verdict, unlabelled, in one clause. Anything that blocks
    makes it `❌ NOK`; never "works, but".
 3. Closes with `➡️ Next:` and the steps left for the user, numbered on from the last item above: each one runnable
    command or one decision with the recommended option named. Nothing left: `➡️ Next: nothing.`
