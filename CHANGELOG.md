@@ -3,6 +3,12 @@
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.22.0] - 2027-01-01
+
+### Changed
+
+- `tldr`: the verdict line names what the session is about (`✅ OK · <task>`), what was done follows on the next line.
+
 ## [0.21.0] - 2026-12-30
 
 ### Added

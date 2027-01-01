@@ -28,7 +28,7 @@
                 "hooks": [
                     {
                         "type": "command",
-                        "command": "echo 'tldr: answer first, ~80 words unless the user asked for depth. Reporting work or a check: open with ✅ OK / ❌ NOK / ❔ Open alone on its line, close with ➡️ Next: steps, labels in the reply language. Findings under ❌ Blocking / ⚠️ Non-blocking / 💭 Minor labels, items without icons. Lists: one zero-padded count 01. 02. 03. for the whole reply, never restarted, ➡️ Next: continues it, sub-steps nested under their item. No step recap, no closing offer.'",
+                        "command": "echo 'tldr: answer first, ~80 words unless the user asked for depth. Reporting work or a check: open with ✅ OK / ❌ NOK / ❔ Open · <what the session is about> on one line, what was done on the next, close with ➡️ Next: steps, labels in the reply language. Findings under ❌ Blocking / ⚠️ Non-blocking / 💭 Minor labels, items without icons. Lists: one zero-padded count 01. 02. 03. for the whole reply, never restarted, ➡️ Next: continues it, sub-steps nested under their item. No step recap, no closing offer.'",
                         "timeout": 5
                     },
                     {
