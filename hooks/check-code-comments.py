@@ -78,6 +78,8 @@ def offenders(text, suffix):
                 if "*/" not in line:
                     in_block = True
                 continue
+            if line.startswith(("///", "//!")):
+                continue
             if line.startswith("//") or (suffix == ".php" and line.startswith("#") and not line.startswith("#[")):
                 if not DIRECTIVE.search(line):
                     found.append((number, line))
@@ -122,8 +124,8 @@ def main():
         f"code-comments check: {len(hits)} comment line(s) in {path} may violate the no-comments rule.\n"
         f"{listing}{extra}\n"
         "Re-read each one. Keep it only if it explains a non-obvious WHY (workaround, business rule, deliberate "
-        "deviation) or is a tooling directive; otherwise delete it or replace it with a better name. Do not "
-        "announce this check to the user — just fix the file."
+        "deviation), is a docblock contract or a tooling directive; otherwise delete it or replace it with a better "
+        "name. Do not announce this check to the user — just fix the file."
     )
     json.dump(
         {"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": message}},

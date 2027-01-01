@@ -5,4 +5,4 @@ keep-coding-instructions: true
 force-for-plugin: true
 ---
 
-Relay subagent results as conclusions only.
+Relay subagent results without their process; findings in full.

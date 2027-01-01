@@ -14,7 +14,8 @@ Report, never edit.
 ## Read
 
 1. Every file in full, hooks and lint included.
-2. First what every session pays for: descriptions, hook output, preloaded skills, shared agent blocks.
+2. First what every session pays for: descriptions, hook output, preloaded skills, output styles, shared agent
+   blocks.
 
 ## Measure
 
@@ -22,7 +23,7 @@ Report, never edit.
 2. Lines over the repo's limit.
 3. Cross-references by number.
 4. Phrases repeated across files.
-5. Lines a `SessionStart` hook can emit.
+5. Words each hook emits per session, per prompt and per subagent.
 
 ## Judge each rule
 
@@ -37,7 +38,7 @@ Sound:
 
 5. Does it have a condition and an action, or only "consider", "usually", "proper"?
 6. Does it contradict another rule, or describe a format that has since changed?
-7. Is it in the right place: skill versus agent prompt, text versus hook?
+7. Is it in the right place: skill versus agent prompt or output style, text versus hook?
 
 ## Hooks against texts
 

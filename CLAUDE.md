@@ -10,8 +10,8 @@
 - Write a `SKILL.md` `description` that says what the skill does and when to invoke it.
 - Structure skills like `handoff/SKILL.md`: short intro, numbered sections. `## When to use` says how to act on each
   trigger; the `description` is what fires it.
-- State each rule once. `tldr` and `code-comments` are injected into every session and subagent, so every word in
-  them is paid per session.
+- State each rule once. `tldr`, `code-comments` and `workspace-boundary` are injected into every session and
+  subagent, so every word in them is paid per session.
 - Update `README.md` tables when you add or rename a skill, hook, or output style.
 
 ## Release

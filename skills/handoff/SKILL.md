@@ -19,8 +19,8 @@ or when a long, compacted conversation should be traded for a clean context.
    machine.
 3. **Before a destructive or hard-to-reverse action.** Write it first.
 4. **Session start with `HANDOFF.md` present.** State its age from the `Written` line and ask before reading
-   ("Handoff from 6 days ago (2026-08-05). Read it?"). After reading, delete it and say so.
-5. **Before a commit with `HANDOFF.md` present.** Leave it out unless the user wants it committed.
+   ("Handoff from 6 days ago (2026-08-05). Read it?"), unless the user asked to load it. After reading, delete it
+   and say so.
 
 ## Contents
 
@@ -38,3 +38,5 @@ or when a long, compacted conversation should be traded for a clean context.
 3. Leave out what `git log`, the diff, `CLAUDE.md` or the code already say. Point at paths instead.
 4. Write prose in the project's working language. Keep code and commands verbatim.
 5. If `HANDOFF.md` exists, read it and replace it. Flag it if its branch differs from the current one.
+
+Keep it out of commits: add `HANDOFF.md` to `.git/info/exclude`.

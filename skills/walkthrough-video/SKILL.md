@@ -93,4 +93,3 @@ Start from `scenes-example-short.mjs`.
 3. Do not clear caches or deploy while recording: it restarts the workers the scenes wait on.
 4. A UI that auto-refreshes behind a spinner breaks locators. That is an app bug: report it to the user, do not work
    around it.
-5. In zsh a glob without a match aborts an `&&` chain (`rm out/check-*.jpg && ...`). Use `find ... -delete`.

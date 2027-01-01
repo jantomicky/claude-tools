@@ -8,7 +8,7 @@ folder still asks for `~/Documents`.
 
 Secrets are denied whatever the workspace is and whoever asked, because the request can come from a planted file:
 SSH and GPG keys, keychains, browser, Mail and Messages data, shell history, CLI token files, and the commands that
-print them.
+print them. Such a command is judged by its name where it runs as a command, not by text that mentions it.
 
 File tools ask for every other outside path. Bash asks only for the home folder and for system data on this machine:
 a path that exists, or one the call could create. Bash reads the command as the shell does, by three rules:
@@ -19,9 +19,9 @@ a path that exists, or one the call could create. Bash reads the command as the 
    (grep's first operand, `-e`, `-path`, `--exclude`) is matched, not opened.
 2. Code the command runs here is read too: `sh -c`, `eval`, a heredoc fed to a shell or a file written by one and run
    later as shell words; `python -c`, `php -r`, `node -e` and their heredocs or files by the string literals that
-   are a whole path. Command substitutions are commands.
+   are a whole path. Command substitutions are commands, also in a heredoc whose tag is not quoted.
 3. What runs in a container or on another host (`docker exec`, `docker run`, `kubectl exec`, `ssh`) stays quiet,
-   apart from the flags that name local paths. Redirections are always local.
+   apart from the flags that name local paths and a secret command handed to it. Redirections are always local.
 
 `cd` reaches nothing by itself: relative paths resolve against the folder it moved to, and a command that names
 no path reaches that folder. A variable assigned earlier or by a `for` list stands for its value at the start of a
@@ -81,13 +81,22 @@ SUBSTITUTION = "$(…)"
 CODE_LITERAL = re.compile(r"'((?:[^'\\\n]|\\.)*)'|\"((?:[^\"\\\n]|\\.)*)\"")
 WHOLE_PATH = re.compile(r"(?:~|\.\.?)?(?:/[\w.@%+-]+)+/?")
 KEYWORDS = {"!", "{", "}", "do", "done", "then", "else", "elif", "fi", "if", "while", "until", "time"}
-WRAPPERS = {"env", "exec", "command", "nohup", "nice", "xargs"}
+WRAPPERS = {"env": "uC", "exec": "a", "command": "", "nohup": "", "nice": "n", "xargs": "InPLsdEa",
+            "sudo": "ughpCDRTU"}
 TEXT_COMMANDS = {"echo", "printf"}
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
 INTERPRETERS = {"python": "c", "php": "r", "node": "ep", "perl": "eE", "ruby": "e"}
 REMOTE = {name: {"exec", "run"} for name in ("docker", "podman", "nerdctl", "docker-compose", "podman-compose")}
 REMOTE.update(kubectl={"exec"}, ssh=set())
 LOCAL_FLAGS = {"-v", "--volume", "--mount", "--env-file", "--cidfile", "-i", "-F"}
+SSH_VALUE_FLAGS = "BbcDEeFIiJLlmOopQRSWw"
+REMOTE_VALUE_FLAGS = LOCAL_FLAGS | {
+    "-e", "--env", "-u", "--user", "-w", "--workdir", "-p", "--publish", "--name", "--network", "--entrypoint",
+    "-n", "--namespace", "-c", "--container", "-l", "--label", "-h", "--hostname", "-m", "--memory", "--platform",
+    "--add-host", "--cpus", "--index", "--context", "--kubeconfig",
+}
+REMOTE_SWITCH = re.compile(r"-[diqtT]+|--(?:rm|privileged|init|detach|interactive|tty|no-deps|no-TTY|quiet|read-only"
+                           r"|stdin|build)")
 MAX_DEPTH = 8
 SEARCHES = {"grep", "egrep", "fgrep", "rg", "ag", "ack"}
 PATTERN_COMMANDS = SEARCHES | {"find", "fd", "rsync", "tar"}
@@ -106,10 +115,12 @@ def commands(*labelled):
     return tuple((label, re.compile(COMMAND_START + "(?:" + pattern + ")")) for label, pattern in labelled)
 
 
-SECRET_COMMANDS = commands(
+SECRET_PATTERNS = (
     ("keychain (security)", r"security\s+\w"),
     ("CLI token", r"gh\s+auth\s+token\b|gcloud\s+auth\s+print-[\w-]*token\b|aws\s+configure\s+export-credentials\b"),
 )
+SECRET_COMMANDS = tuple((label, re.compile(pattern)) for label, pattern in SECRET_PATTERNS)
+SECRET_TEXT = commands(*SECRET_PATTERNS)
 OUTSIDE_COMMANDS = commands(
     ("root (sudo)", r"sudo\b"),
     ("another app", r"(?:osascript|automator)\b|shortcuts\s+run\b"),
@@ -361,7 +372,7 @@ def lex(s):
                 while i < len(s) and s[i] in " \t":
                     i += 1
                 tag, i = read_word(s, i)
-                heredoc = {"body": ""}
+                heredoc = {"body": "", "expands": not tag.literal}
                 pending.append((tag.text, heredoc))
                 tokens.append(("heredoc", heredoc))
             else:
@@ -374,6 +385,45 @@ def lex(s):
             word, i = read_word(s, i)
             tokens.append(("word", word))
     return tokens
+
+
+def heredoc_subs(body):
+    """Command substitutions the shell runs inside a heredoc body whose tag is not quoted."""
+    subs, i = [], 0
+    while i < len(body):
+        if body[i] == "\\":
+            i += 2
+        elif body.startswith("$(", i):
+            end = end_of_sub(body, i + 2)
+            if not body.startswith("$((", i):
+                subs.append(body[i + 2:end])
+            i = end + 1
+        elif body[i] == "`":
+            end = end_of_backtick(body, i + 1)
+            subs.append(body[i + 1:end - 1])
+            i = end
+        else:
+            i += 1
+    return subs
+
+
+def remote_commands(name, words):
+    """The word lists a remote command may be: what follows the host, container, image or pod. A flag this does
+    not know may or may not take a value, so both readings are returned."""
+    if name == "kubectl" and any(word.text == "--" for word in words):
+        return [words[next(index for index, word in enumerate(words) if word.text == "--") + 1:]]
+    index, unsure = (0 if name == "ssh" else 1), False
+    for target in (True, False) if name == "ssh" else (True,):
+        while index < len(words) and words[index].text.startswith("-"):
+            flag = words[index].text
+            if name == "ssh":
+                takes_value = len(flag) == 2 and flag[1] in SSH_VALUE_FLAGS
+            else:
+                takes_value = "=" not in flag and not REMOTE_SWITCH.fullmatch(flag)
+                unsure = unsure or (takes_value and flag not in REMOTE_VALUE_FLAGS)
+            index += 1 + takes_value
+        index += target
+    return [words[start:] for start in ([index - 1, index] if unsure else [index]) if words[start:]]
 
 
 def without_patterns(name, args):
@@ -410,7 +460,7 @@ class BashScan:
 
     def __init__(self, cwd):
         self.cwd, self.variables, self.files, self.paths = cwd, {}, {}, []
-        self.labels, self.context = {}, ("", None)
+        self.labels, self.context, self.secrets = {}, ("", None), []
 
     def found(self, path, shown):
         """Record a path with the prompt line that says which command reaches it and how."""
@@ -455,6 +505,7 @@ class BashScan:
 
     def shell(self, text, depth=0):
         if depth > MAX_DEPTH:
+            self.secrets += [label for label, pattern in SECRET_TEXT if pattern.search(text)]
             return
         command = []
         for token in lex(text) + [("op", "\n")]:
@@ -465,39 +516,45 @@ class BashScan:
                 command = []
 
     def simple(self, tokens, depth):
-        words, targets, heredocs, redirect = [], [], [], None
+        words, targets, heredocs, subs, redirect = [], [], [], [], None
         for kind, value in tokens:
             if kind == "redirect":
                 redirect = value
             elif kind == "heredoc":
                 heredocs.append(value["body"])
+                subs += heredoc_subs(value["body"]) if value["expands"] else []
             elif redirect:
                 (targets if redirect != "<<<" else []).append((redirect, value))
                 redirect = None
             else:
                 words.append(value)
         cwd = self.cwd
-        for word in words + [target for _, target in targets]:
-            for sub in word.subs:
-                self.shell(sub, depth + 1)
+        for sub in subs + [sub for word in words + [target for _, target in targets] for sub in word.subs]:
+            self.shell(sub, depth + 1)
         self.cwd = cwd
         while words and (ASSIGNMENT.fullmatch(words[0].text) or words[0].text in KEYWORDS):
             assignment = ASSIGNMENT.fullmatch(words.pop(0).text)
             if assignment:
                 self.variables[assignment.group(1)] = [assignment.group(2)]
                 self.add(assignment.group(2))
+        values = []
         while words and os.path.basename(words[0].text) in WRAPPERS:
-            words.pop(0)
+            takes_value = WRAPPERS[os.path.basename(words.pop(0).text)]
             while words and (words[0].text.startswith("-") or ASSIGNMENT.fullmatch(words[0].text)):
-                words.pop(0)
+                flag = words.pop(0).text
+                if words and len(flag) == 2 and flag[1] in takes_value:
+                    values.append(words.pop(0))
         name = os.path.basename(words[0].text) if words else ""
         for op, word in targets:
             self.context = (f"{name} {op}".strip(), "reads" if op.lstrip("0123456789") in ("<", "<&") else "writes")
             self.check(word)
         self.context = (name, VERBS.get(name))
+        self.check(*values)
         if not words:
             return
         args = words[1:]
+        line = " ".join([name, *(text for word in args for text in self.expand(word))])
+        self.secrets += [label for label, pattern in SECRET_COMMANDS if pattern.match(line)]
         if name == "for" and len(args) > 1 and args[1].text == "in":
             self.variables[args[0].text] = [text for word in args[2:] for text in self.expand(word)]
             return
@@ -518,6 +575,14 @@ class BashScan:
             split = next((index for index, word in enumerate(args) if word.text in verbs), len(args) if verbs else 0)
             self.check(words[0], *args[:split])
             remote = args[split:]
+            for command in remote_commands(name, remote):
+                there = BashScan(self.cwd)
+                there.variables = self.variables
+                if name == "ssh":
+                    there.shell(" ".join(text for word in command for text in self.expand(word)), depth + 1)
+                else:
+                    there.simple([("word", word) for word in command], depth + 1)
+                self.secrets += there.secrets
             self.check(*(value for flag, value in zip(remote, remote[1:]) if flag.text in LOCAL_FLAGS))
             for word in remote:
                 flag, _, value = word.text.partition("=")
@@ -532,12 +597,15 @@ class BashScan:
                 self.shell(code.text, depth + 1) if as_shell else self.code(code.text)
             else:
                 script = next((word for word in args if not word.text.startswith("-")), None)
-                if script:
-                    self.run_file(script, as_shell, depth)
+                piped_in = [word for op, word in targets if op == "<"]
+                for word in ([script] if script else []) + piped_in:
+                    self.run_file(word, as_shell, depth)
                 for body in heredocs:
                     self.shell(body, depth + 1) if as_shell else self.code(body)
             self.check(*(word for word in words if word is not code))
             return
+        if name in ("source", ".") and args:
+            self.run_file(args[0], True, depth)
         if name == "cd":
             texts = self.expand(args[0]) if args else [HOME]
             if len(texts) == 1 and "$" not in texts[0] and texts[0] != "-":
@@ -550,10 +618,11 @@ class BashScan:
 
 
 def bash_paths(command, cwd):
-    """Paths the command reaches, and for each the prompt line naming the command that reaches it."""
+    """Paths the command reaches, for each the prompt line naming the command that reaches it, and the secret
+    commands it runs."""
     scan = BashScan(cwd)
     scan.shell(command)
-    return scan.paths, scan.labels
+    return scan.paths, scan.labels, scan.secrets
 
 
 def command_at(command, match):
@@ -570,9 +639,8 @@ def classify(payload):
     roots = workspace_roots(cwd) + always_inside()
     if payload.get("tool_name") == "Bash":
         command = str(tool_input.get("command") or "")
-        paths, labels = bash_paths(command, cwd)
+        paths, labels, secrets = bash_paths(command, cwd)
         text = TILDE_PATH.sub(HOME, command.replace("${HOME}", HOME).replace("$HOME", HOME)).replace("\\ ", " ")
-        secrets = [label for label, pattern in SECRET_COMMANDS if pattern.search(command)]
         secrets += [match.group(0) for match in SECRET_PATHS.finditer(text)]
         outside = [
             f"{label} ← `{command_at(command, match)}`"

@@ -22,8 +22,8 @@ def handoff_notice(source):
     handoff = Path(os.environ.get("CLAUDE_PROJECT_DIR", ".")) / "HANDOFF.md"
     if not handoff.is_file():
         return ""
-    match = re.search(r"(?:Written|Version)\W*:?\**\s*(.+)$", handoff.read_text(errors="replace"), re.MULTILINE)
-    written = match.group(1).strip() if match else "unknown date"
+    match = re.search(r"Written\W*(\d{4}-\d{2}-\d{2}(?: \d{2}:\d{2})?)", handoff.read_text(errors="replace"))
+    written = match.group(1) if match else "unknown date"
     return f"\n\nHANDOFF.md exists in the project root (Written: {written}). Follow the handoff skill."
 
 

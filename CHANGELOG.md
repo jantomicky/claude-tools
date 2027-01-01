@@ -3,6 +3,29 @@
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow
 [Semantic Versioning](https://semver.org/).
 
+## [0.24.0] - 2027-01-01
+
+### Fixed
+
+- `workspace-boundary`: a secret command is judged where it runs as a command, so a commit message or PR body that
+  mentions "security" is no longer denied. Still denied through `sudo`, wrappers, heredocs, sourced files and a
+  command handed to `ssh`, `docker exec`, `docker run` or `kubectl exec`.
+- `tldr`: in a review the summary follows the line that says what was done; the per-prompt reminder matches the
+  skill's budget and format.
+- `session-context.py`: only a date from `HANDOFF.md` reaches the session context.
+- `check-code-comments.py`: `///` and `//!` doc comments are not reported; the message names docblock contracts.
+- `handoff`: the hook's "no clarifying question" no longer contradicts the skill; the commit rule moved to where
+  the file is written.
+
+### Changed
+
+- `tldr`: repeated rules cut and its own lists numbered in one count; 29 words fewer per session and subagent,
+  35 fewer per prompt.
+- `sudo` commands: the permission prompt names the real command.
+- Lint: checks `marketplace.json`, line length, and that the reminder and the numbering hook use the skill's
+  labels.
+- `plugin-audit`: measures words per session, per prompt and per subagent, output styles included.
+
 ## [0.23.0] - 2027-01-01
 
 ### Changed

@@ -176,6 +176,59 @@ BASH_CASES = [
     ("pass", "cat > /tmp/x/a.py <<'EOF'\nprint(open('/etc/hosts').read())\nEOF\nscp /tmp/x/a.py host.example:"),
     ("pass", "python3 - <<'EOF'\nq = \"SELECT LENGTH(LOAD_FILE('/etc/passwd'))\"\nEOF"),
     ("ask", "cat <<'EOF' > ~/Documents/a.txt\nx\nEOF"),
+    ("ask", "nice -n 10 cat /etc/hosts"),
+    ("ask", "echo x | xargs -a ~/Documents/list echo"),
+]
+
+SECRET_COMMAND_CASES = [
+    ("pass", 'git commit -m "chore: bump symfony (security release)"'),
+    ("pass", 'git commit -m "fix: tighten the hook\n\nsecurity fixes for the importer"'),
+    (
+        "pass",
+        "gh pr create --title x --body \"$(cat <<'EOF'\nsecurity fixes for the importer\n(security release)\nEOF\n)\"",
+    ),
+    ("pass", "gh pr create --title x --body-file - <<'EOF'\nsecurity fixes\n$(gh auth token)\nEOF"),
+    ("pass", "echo '(gh auth token)' && grep -rn 'security find' src"),
+    ("pass", "xargs -0 grep -n security src < files.txt"),
+    ("pass", "command -v security"),
+    ("deny", "git status; security find-generic-password -s github -w"),
+    ("deny", "git status && security find-generic-password -s github -w"),
+    ("deny", "echo github | security find-generic-password -w -s -"),
+    ("deny", "T=$(security find-generic-password -s github -w)"),
+    ("deny", 'echo "`security find-generic-password -s github -w`"'),
+    ("deny", "(cd src; security find-generic-password -s github -w)"),
+    ("deny", "FOO=1 BAR=2 security find-generic-password -s github -w"),
+    ("deny", "sudo security find-generic-password -s github -w"),
+    ("deny", "sudo -u root security dump-keychain"),
+    ("deny", "env -u FOO security dump-keychain"),
+    ("deny", "echo github | xargs -I {} security find-generic-password -w -s {}"),
+    ("deny", "sh -c 'security find-generic-password -s github -w'"),
+    ("deny", "bash -lc \"cd src && gh auth token\""),
+    ("deny", "eval 'gh auth token'"),
+    ("deny", "/usr/bin/security dump-keychain"),
+    ("deny", "if ! aws configure export-credentials; then true; fi"),
+    ("deny", "for h in a b; do gcloud auth print-access-token; done"),
+    ("deny", "cat <<EOF\n$(gh auth token)\nEOF"),
+    ("deny", "bash <<'EOF'\nsecurity dump-keychain\nEOF"),
+    ("deny", "cat > /tmp/x/a.sh <<'EOF'\ngh auth token\nEOF\nsource /tmp/x/a.sh"),
+    ("deny", "cat > /tmp/x/a.sh <<'EOF'\ngh auth token\nEOF\nsh < /tmp/x/a.sh"),
+    ("deny", "echo " + "$(echo " * 10 + "$(gh auth token)" + ")" * 10),
+    ("deny", "ssh localhost security find-generic-password -w"),
+    ("deny", "ssh -p 2222 deploy@host.example 'cd app && gh auth token'"),
+    ("deny", "ssh host.example -t sudo security dump-keychain"),
+    ("deny", "docker exec -u root app security dump-keychain"),
+    ("deny", "docker compose exec php sh -c 'cd /app; gh auth token'"),
+    ("deny", "docker run --rm -w /app alpine gh auth token"),
+    ("deny", "docker run --pull always alpine gh auth token"),
+    ("deny", "docker run --no-healthcheck alpine gh auth token"),
+    ("deny", "kubectl -n shop exec pod -- gh auth token"),
+    ("deny", "kubectl exec -it pod -c app -- sh -c 'security dump-keychain'"),
+    ("pass", "ssh host.example \"git commit -m 'security fixes'\""),
+    ("pass", "ssh host.example grep -c 'gh auth token' notes.txt"),
+    ("pass", "docker compose exec php bin/console debug:config security firewalls.main"),
+    ("pass", "docker compose exec -T php grep -rn security src"),
+    ("pass", "docker run --rm -e MODE=security alpine echo security fixes"),
+    ("pass", "kubectl exec pod -- grep security app.conf"),
 ]
 if sys.platform == "darwin":
     BASH_CASES.append(("ask", "touch /Users/Shared/claude-tools-absent.txt"))
@@ -243,7 +296,8 @@ def run(tool, tool_input, project=PROJECT, env=None):
 
 def main():
     cases = [(expected, tool, tool_input, {}) for expected, tool, tool_input in FILE_CASES]
-    cases += [(expected, "Bash", {"command": command}, {}) for expected, command in BASH_CASES + PATTERN_CASES]
+    bash_cases = BASH_CASES + PATTERN_CASES + SECRET_COMMAND_CASES
+    cases += [(expected, "Bash", {"command": command}, {}) for expected, command in bash_cases]
     cases += ROOT_CASES
     failed = 0
     for expected, tool, tool_input, options in cases:

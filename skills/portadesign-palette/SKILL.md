@@ -1,11 +1,11 @@
 ---
 name: portadesign-palette
-description: Default color palette for visual work (Artifacts, mockups, diagrams, dashboards), extracted from portadesign.cz's production CSS. Apply whenever the artifact-design or dataviz skill picks colors, unless the user names a different palette or brand.
+description: Default color palette for visual work (Artifacts, mockups, diagrams, dashboards), extracted from portadesign.cz's production CSS. Apply whenever you choose colors for one, unless the user names a different palette or brand.
 ---
 
 # Porta Design Palette
 
-Use these tokens where `artifact-design` or `dataviz` would pick its default colors. Skip only when the user names
+Use these tokens in place of any default palette, a design or chart skill's included. Skip only when the user names
 other colors, a palette, or a brand.
 
 ## Tokens
